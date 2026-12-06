@@ -111,6 +111,27 @@ async def test_approve_unknown_expense_raises_not_found(service):
         await service.approve(UNKNOWN_ID, "admin-1")
 
 
+async def test_reject_can_undo_an_already_approved_entry(service):
+    expense = await service.create(_payload(amount=Decimal("1500")), "admin-1")
+
+    removed = await service.reject(expense.id, "admin-2")
+
+    assert removed.status == "rejected"
+    summary = await service.summary()
+    assert summary.total_approved == 0
+    assert summary.by_category == {}
+
+
+async def test_rejecting_an_already_rejected_entry_raises_conflict(service):
+    imported = await service._repo.create(
+        _payload(), status="pending", source="whatsapp_import", admin_id="admin-1"
+    )
+    await service.reject(imported.id, "admin-1")
+
+    with pytest.raises(ConflictError):
+        await service.reject(imported.id, "admin-2")
+
+
 async def test_update_corrects_a_pending_entrys_fields(service):
     imported = await service._repo.create(
         _payload(category="Labour & transport", amount=Decimal("100"), vendor="Guessed Name"),

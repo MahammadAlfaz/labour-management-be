@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import BottomSheet from '../../components/BottomSheet'
 import EmptyState from '../../components/EmptyState'
-import { Field, PrimaryButton, SecondaryButton, Select, TextInput } from '../../components/form'
+import { DangerButton, Field, PrimaryButton, SecondaryButton, Select, TextInput } from '../../components/form'
 import PhotoUploader from '../../components/PhotoUploader'
 import { ClipboardIcon } from '../../components/icons'
 import { ApiError } from '../../lib/apiClient'
@@ -181,6 +181,8 @@ function ExpensePhoto({ expense }: { expense: HouseExpense }) {
 }
 
 function ApprovedExpenseRow({ expense }: { expense: HouseExpense }) {
+  const rejectMutation = useRejectHouseExpense()
+
   return (
     <li className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
       <div className="flex items-start justify-between gap-3">
@@ -194,6 +196,13 @@ function ApprovedExpenseRow({ expense }: { expense: HouseExpense }) {
       <div className="mt-2 border-t border-slate-100 pt-2">
         <ExpensePhoto expense={expense} />
       </div>
+      <DangerButton
+        onClick={() => rejectMutation.mutate(expense.id)}
+        disabled={rejectMutation.isPending}
+        className="mt-2 w-full"
+      >
+        {rejectMutation.isPending ? 'Removing…' : 'Remove'}
+      </DangerButton>
     </li>
   )
 }

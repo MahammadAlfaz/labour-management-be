@@ -105,11 +105,9 @@ class HouseExpenseService:
         )
         return updated
 
-    async def _set_status(self, expense_id: str, status: HouseExpenseStatus, admin_id: str) -> HouseExpenseOut:
-        before = await self.get(expense_id)
-        if before.status != "pending":
-            raise ConflictError(f"Expense is already {before.status}")
-
+    async def _set_status(
+        self, expense_id: str, status: HouseExpenseStatus, admin_id: str, before: HouseExpenseOut
+    ) -> HouseExpenseOut:
         updated = await self._repo.set_status(expense_id, status, admin_id)
         assert updated is not None  # `before` was already fetched successfully above
 
@@ -124,10 +122,20 @@ class HouseExpenseService:
         return updated
 
     async def approve(self, expense_id: str, admin_id: str) -> HouseExpenseOut:
-        return await self._set_status(expense_id, "approved", admin_id)
+        before = await self.get(expense_id)
+        if before.status != "pending":
+            raise ConflictError(f"Only pending expenses can be approved (this one is {before.status})")
+        return await self._set_status(expense_id, "approved", admin_id, before)
 
     async def reject(self, expense_id: str, admin_id: str) -> HouseExpenseOut:
-        return await self._set_status(expense_id, "rejected", admin_id)
+        """Rejects a pending entry, or undoes an approved one after the fact
+        (a mistaken approval, a duplicate, a wrong amount noticed later).
+        Either way this only flips the status -- the record itself is never
+        deleted, so the audit trail and history stay intact."""
+        before = await self.get(expense_id)
+        if before.status == "rejected":
+            raise ConflictError("Expense is already rejected")
+        return await self._set_status(expense_id, "rejected", admin_id, before)
 
     async def upload_photo(self, expense_id: str, file: UploadFile, admin_id: str) -> HouseExpenseOut:
         await self.get(expense_id)  # raises NotFoundError if missing
