@@ -167,3 +167,13 @@ export function ChartIcon(props: IconProps) {
     </svg>
   )
 }
+
+export function HouseIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M4 11.5 12 4l8 7.5" />
+      <path d="M6 10v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9" />
+      <path d="M10 20v-5.5h4V20" />
+    </svg>
+  )
+}

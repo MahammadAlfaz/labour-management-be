@@ -8,6 +8,7 @@ import PaymentsPage from '../features/payments/PaymentsPage'
 import MorePage from '../features/more/MorePage'
 import WallCalculatorPage from '../features/wall-calculator/WallCalculatorPage'
 import ChatPage from '../features/chat/ChatPage'
+import HouseExpensesPage from '../features/house-expenses/HouseExpensesPage'
 
 export const router = createBrowserRouter([
   {
@@ -25,6 +26,7 @@ export const router = createBrowserRouter([
       { path: 'more', element: <MorePage /> },
       { path: 'wall-calculator', element: <WallCalculatorPage /> },
       { path: 'assistant', element: <ChatPage /> },
+      { path: 'house-expenses', element: <HouseExpensesPage /> },
     ],
   },
 ])

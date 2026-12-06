@@ -1,0 +1,127 @@
+from fastapi import UploadFile
+
+from app.core.audit import record_audit_log
+from app.core.errors import ConflictError, NotFoundError
+from app.core.image_processing import process_image
+from app.core.photo_upload import handle_photo_upload
+from app.core.supabase_storage import delete_image, upload_image
+from app.modules.house_expenses.repository import HouseExpenseRepository
+from app.modules.house_expenses.schemas import (
+    HouseExpenseCreate,
+    HouseExpenseOut,
+    HouseExpenseStatus,
+    HouseExpenseSummary,
+)
+
+PHOTO_FOLDER = "house_expenses"
+
+
+class HouseExpenseService:
+    def __init__(self, repo: HouseExpenseRepository | None = None):
+        self._repo = repo or HouseExpenseRepository()
+
+    async def create(self, payload: HouseExpenseCreate, admin_id: str) -> HouseExpenseOut:
+        """Manual entry: the admin typed this in themselves, so it's trusted
+        immediately -- no approval step, unlike an automated import."""
+        expense = await self._repo.create(payload, status="approved", source="manual", admin_id=admin_id)
+        await record_audit_log(
+            entity_type="house_expense",
+            entity_id=expense.id,
+            action="create",
+            admin_id=admin_id,
+            after=expense.model_dump(mode="json"),
+        )
+        return expense
+
+    async def create_from_import(
+        self, payload: HouseExpenseCreate, *, photo_bytes: bytes, admin_id: str
+    ) -> HouseExpenseOut:
+        """An automated read of a WhatsApp bill photo -- always starts pending
+        so a misparsed amount/vendor can't silently count toward totals."""
+        expense = await self._repo.create(payload, status="pending", source="whatsapp_import", admin_id=admin_id)
+
+        processed = process_image(photo_bytes)
+        result = await upload_image(
+            folder=f"{PHOTO_FOLDER}/{expense.id}", content=processed, content_type="image/jpeg"
+        )
+        expense = await self._repo.set_photo(expense.id, path=result["path"], url=result["url"])
+
+        await record_audit_log(
+            entity_type="house_expense",
+            entity_id=expense.id,
+            action="import",
+            admin_id=admin_id,
+            after=expense.model_dump(mode="json"),
+        )
+        return expense
+
+    async def get(self, expense_id: str) -> HouseExpenseOut:
+        expense = await self._repo.get_by_id(expense_id)
+        if expense is None:
+            raise NotFoundError("House expense not found")
+        return expense
+
+    async def list(self, status: HouseExpenseStatus | None = None) -> list[HouseExpenseOut]:
+        return await self._repo.list(status)
+
+    async def _set_status(self, expense_id: str, status: HouseExpenseStatus, admin_id: str) -> HouseExpenseOut:
+        before = await self.get(expense_id)
+        if before.status != "pending":
+            raise ConflictError(f"Expense is already {before.status}")
+
+        updated = await self._repo.set_status(expense_id, status, admin_id)
+        assert updated is not None  # `before` was already fetched successfully above
+
+        await record_audit_log(
+            entity_type="house_expense",
+            entity_id=expense_id,
+            action=status,
+            admin_id=admin_id,
+            before=before.model_dump(mode="json"),
+            after=updated.model_dump(mode="json"),
+        )
+        return updated
+
+    async def approve(self, expense_id: str, admin_id: str) -> HouseExpenseOut:
+        return await self._set_status(expense_id, "approved", admin_id)
+
+    async def reject(self, expense_id: str, admin_id: str) -> HouseExpenseOut:
+        return await self._set_status(expense_id, "rejected", admin_id)
+
+    async def upload_photo(self, expense_id: str, file: UploadFile, admin_id: str) -> HouseExpenseOut:
+        await self.get(expense_id)  # raises NotFoundError if missing
+        existing_path = await self._repo.get_photo_path(expense_id)
+
+        result = await handle_photo_upload(
+            file=file, folder=f"{PHOTO_FOLDER}/{expense_id}", existing_photo_path=existing_path
+        )
+
+        updated = await self._repo.set_photo(expense_id, path=result["path"], url=result["url"])
+        assert updated is not None
+        await record_audit_log(
+            entity_type="house_expense",
+            entity_id=expense_id,
+            action="photo_upload",
+            admin_id=admin_id,
+            after={"photo_url": result["url"]},
+        )
+        return updated
+
+    async def remove_photo(self, expense_id: str, admin_id: str) -> HouseExpenseOut:
+        await self.get(expense_id)
+        existing_path = await self._repo.get_photo_path(expense_id)
+        if existing_path:
+            await delete_image(existing_path)
+
+        updated = await self._repo.set_photo(expense_id, path=None, url=None)
+        assert updated is not None
+        await record_audit_log(
+            entity_type="house_expense",
+            entity_id=expense_id,
+            action="photo_remove",
+            admin_id=admin_id,
+        )
+        return updated
+
+    async def summary(self) -> HouseExpenseSummary:
+        return await self._repo.summary()

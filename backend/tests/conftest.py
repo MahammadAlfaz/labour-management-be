@@ -22,6 +22,7 @@ _REPOSITORY_MODULES = [
     "app.modules.adjustments.repository",
     "app.modules.payments.repository",
     "app.modules.wall_calculations.repository",
+    "app.modules.house_expenses.repository",
 ]
 
 
