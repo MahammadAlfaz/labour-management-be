@@ -5,6 +5,7 @@ import {
   getHouseExpenseSummary,
   listHouseExpenses,
   rejectHouseExpense,
+  removeHouseExpensePhoto,
   updateHouseExpense,
   uploadHouseExpensePhoto,
   type HouseExpenseCreateInput,
@@ -68,6 +69,14 @@ export function useUploadHouseExpensePhoto() {
   const invalidate = useInvalidateHouseExpenses()
   return useMutation({
     mutationFn: ({ id, file }: { id: string; file: File }) => uploadHouseExpensePhoto(id, file),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRemoveHouseExpensePhoto() {
+  const invalidate = useInvalidateHouseExpenses()
+  return useMutation({
+    mutationFn: (id: string) => removeHouseExpensePhoto(id),
     onSuccess: invalidate,
   })
 }

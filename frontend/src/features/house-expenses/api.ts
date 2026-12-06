@@ -85,3 +85,7 @@ export function uploadHouseExpensePhoto(id: string, file: File) {
   formData.append('file', file)
   return apiUpload<HouseExpense>(`/house-expenses/${id}/photo`, formData)
 }
+
+export function removeHouseExpensePhoto(id: string) {
+  return apiFetch<HouseExpense>(`/house-expenses/${id}/photo`, { method: 'DELETE' })
+}

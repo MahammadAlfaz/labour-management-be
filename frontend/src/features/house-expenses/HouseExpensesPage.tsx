@@ -1,19 +1,9 @@
-import { useState } from 'react'
-import EmptyState from '../../components/EmptyState'
-import { Field, PrimaryButton, SecondaryButton, Select, TextInput } from '../../components/form'
-import { ApiError } from '../../lib/apiClient'
-import { todayIso } from '../../lib/date'
-import { HOUSE_EXPENSE_CATEGORIES, type HouseExpense } from './api'
-import {
-  useApproveHouseExpense,
-  useCreateHouseExpense,
-  useHouseExpenseSummary,
-  useHouseExpenses,
-  useRejectHouseExpense,
-  useUpdateHouseExpense,
-} from './useHouseExpenses'
-
-const CUSTOM_CATEGORY_VALUE = '__custom__'
+import { useMemo, useState } from 'react'
+import { PrimaryButton, TextInput } from '../../components/form'
+import { PlusIcon } from '../../components/icons'
+import { HOUSE_EXPENSE_CATEGORIES } from './api'
+import { useHouseExpenseSummary, useHouseExpenses } from './useHouseExpenses'
+import CategoryExpenseSheet from './CategoryExpenseSheet'
 
 function money(value: string | number | null | undefined) {
   return `₹${Number(value ?? 0).toLocaleString('en-IN', {
@@ -23,48 +13,30 @@ function money(value: string | number | null | undefined) {
 }
 
 export default function HouseExpensesPage() {
-  const [categoryChoice, setCategoryChoice] = useState<string>(HOUSE_EXPENSE_CATEGORIES[0])
-  const [customCategory, setCustomCategory] = useState('')
-  const [amount, setAmount] = useState('')
-  const [expenseDate, setExpenseDate] = useState(todayIso())
-  const [vendor, setVendor] = useState('')
-  const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
+  const [addingCategory, setAddingCategory] = useState(false)
+  const [newCategory, setNewCategory] = useState('')
 
   const { data: summary } = useHouseExpenseSummary()
   const { data: pending } = useHouseExpenses('pending')
-  const { data: approved, isLoading: approvedLoading } = useHouseExpenses('approved')
-  const createMutation = useCreateHouseExpense()
+  const { data: approved } = useHouseExpenses('approved')
 
-  const isCustom = categoryChoice === CUSTOM_CATEGORY_VALUE
+  // Always show the preset categories, plus any custom category that's
+  // actually been used, so a one-off "Other" entry still gets its own tile.
+  const categories = useMemo(() => {
+    const set = new Set<string>(HOUSE_EXPENSE_CATEGORIES)
+    pending?.forEach((e) => set.add(e.category))
+    approved?.forEach((e) => set.add(e.category))
+    return Array.from(set)
+  }, [pending, approved])
 
-  async function addExpense() {
-    setError(null)
-    const category = isCustom ? customCategory.trim() : categoryChoice
-    if (!category) {
-      setError('Enter a category.')
-      return
-    }
-    if (!amount || Number(amount) <= 0) {
-      setError('Enter an amount greater than zero.')
-      return
-    }
-    try {
-      await createMutation.mutateAsync({
-        category,
-        amount,
-        expense_date: expenseDate,
-        vendor: vendor.trim() || undefined,
-        note: note.trim() || undefined,
-      })
-      setAmount('')
-      setVendor('')
-      setNote('')
-      if (isCustom) setCustomCategory('')
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save the expense.')
-    }
-  }
+  const pendingCountByCategory = useMemo(() => {
+    const map: Record<string, number> = {}
+    pending?.forEach((e) => {
+      map[e.category] = (map[e.category] ?? 0) + 1
+    })
+    return map
+  }, [pending])
 
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -88,262 +60,67 @@ export default function HouseExpensesPage() {
               {summary.pending_count} ({money(summary.total_pending)})
             </dd>
           </div>
-          {Object.entries(summary.by_category).map(([category, total]) => (
-            <div key={category} className="rounded-xl border border-slate-200 bg-white p-3">
-              <dt className="text-xs text-slate-500">{category}</dt>
-              <dd className="mt-1 font-semibold text-slate-900">{money(total)}</dd>
-            </div>
-          ))}
         </dl>
       )}
 
-      <div className="flex flex-col gap-3 rounded-xl bg-slate-50 p-3">
-        <p className="font-medium text-slate-800">Add expense</p>
-        <Field label="Category" htmlFor="house-expense-category">
-          <Select
-            id="house-expense-category"
-            value={categoryChoice}
-            onChange={(e) => setCategoryChoice(e.target.value)}
-          >
-            {HOUSE_EXPENSE_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-            <option value={CUSTOM_CATEGORY_VALUE}>Other (custom)</option>
-          </Select>
-        </Field>
-        {isCustom && (
-          <Field label="Custom category" htmlFor="house-expense-custom-category">
-            <TextInput
-              id="house-expense-custom-category"
-              value={customCategory}
-              onChange={(e) => setCustomCategory(e.target.value)}
-              placeholder="e.g. Permits & fees"
-            />
-          </Field>
-        )}
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Amount" htmlFor="house-expense-amount">
-            <TextInput
-              id="house-expense-amount"
-              type="number"
-              inputMode="decimal"
-              min="0.01"
-              step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0.00"
-            />
-          </Field>
-          <Field label="Date" htmlFor="house-expense-date">
-            <TextInput
-              id="house-expense-date"
-              type="date"
-              value={expenseDate}
-              onChange={(e) => setExpenseDate(e.target.value)}
-            />
-          </Field>
-        </div>
-        <Field label="Vendor (optional)" htmlFor="house-expense-vendor">
-          <TextInput
-            id="house-expense-vendor"
-            value={vendor}
-            onChange={(e) => setVendor(e.target.value)}
-            placeholder="e.g. Sri Hardware Store"
-          />
-        </Field>
-        <Field label="Note (optional)" htmlFor="house-expense-note">
-          <TextInput
-            id="house-expense-note"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. 20 cement bags"
-          />
-        </Field>
-        {error && <p className="text-sm text-rose-600">{error}</p>}
-        <PrimaryButton onClick={addExpense} disabled={createMutation.isPending} className="w-full">
-          {createMutation.isPending ? 'Saving…' : 'Add expense'}
-        </PrimaryButton>
-      </div>
-
-      {pending && pending.length > 0 && (
-        <div>
-          <h3 className="text-sm font-medium text-slate-700">Pending approval</h3>
-          <ul className="mt-2 flex flex-col gap-2">
-            {pending.map((expense) => (
-              <PendingExpenseRow key={expense.id} expense={expense} />
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div>
-        <h3 className="text-sm font-medium text-slate-700">Approved history</h3>
-        {approvedLoading && <p className="mt-2 text-sm text-slate-500">Loading…</p>}
-        {approved && approved.length === 0 && <EmptyState message="No approved expenses yet." />}
-        {approved && approved.length > 0 && (
-          <ul className="mt-2 flex flex-col gap-2">
-            {approved.map((expense) => (
-              <li key={expense.id} className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-medium text-slate-900">
-                      {expense.category} · {expense.expense_date}
-                    </p>
-                    {expense.vendor && <p className="text-slate-600">{expense.vendor}</p>}
-                    {expense.note && <p className="truncate text-slate-500">{expense.note}</p>}
-                  </div>
-                  <span className="shrink-0 font-semibold text-emerald-700">{money(expense.amount)}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function PendingExpenseRow({ expense }: { expense: HouseExpense }) {
-  const [editing, setEditing] = useState(false)
-  const isPresetCategory = (HOUSE_EXPENSE_CATEGORIES as readonly string[]).includes(expense.category)
-  const [categoryChoice, setCategoryChoice] = useState(isPresetCategory ? expense.category : CUSTOM_CATEGORY_VALUE)
-  const [customCategory, setCustomCategory] = useState(isPresetCategory ? '' : expense.category)
-  const [amount, setAmount] = useState(expense.amount)
-  const [expenseDate, setExpenseDate] = useState(expense.expense_date)
-  const [vendor, setVendor] = useState(expense.vendor ?? '')
-  const [note, setNote] = useState(expense.note ?? '')
-  const [error, setError] = useState<string | null>(null)
-
-  const approveMutation = useApproveHouseExpense()
-  const rejectMutation = useRejectHouseExpense()
-  const updateMutation = useUpdateHouseExpense()
-  const busy = approveMutation.isPending || rejectMutation.isPending || updateMutation.isPending
-  const isCustom = categoryChoice === CUSTOM_CATEGORY_VALUE
-
-  async function saveEdit() {
-    setError(null)
-    const category = isCustom ? customCategory.trim() : categoryChoice
-    if (!category) {
-      setError('Enter a category.')
-      return
-    }
-    if (!amount || Number(amount) <= 0) {
-      setError('Enter an amount greater than zero.')
-      return
-    }
-    try {
-      await updateMutation.mutateAsync({
-        id: expense.id,
-        input: {
-          category,
-          amount,
-          expense_date: expenseDate,
-          vendor: vendor.trim(),
-          note: note.trim(),
-        },
-      })
-      setEditing(false)
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save the changes.')
-    }
-  }
-
-  if (editing) {
-    return (
-      <li className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
-        <div className="flex flex-col gap-3">
-          <Field label="Category" htmlFor={`edit-category-${expense.id}`}>
-            <Select
-              id={`edit-category-${expense.id}`}
-              value={categoryChoice}
-              onChange={(e) => setCategoryChoice(e.target.value)}
+      <ul className="grid grid-cols-2 gap-3">
+        {categories.map((category) => (
+          <li key={category}>
+            <button
+              type="button"
+              onClick={() => setSelectedCategory(category)}
+              className="relative w-full cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-colors active:bg-slate-50"
             >
-              {HOUSE_EXPENSE_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-              <option value={CUSTOM_CATEGORY_VALUE}>Other (custom)</option>
-            </Select>
-          </Field>
-          {isCustom && (
-            <Field label="Custom category" htmlFor={`edit-custom-category-${expense.id}`}>
-              <TextInput
-                id={`edit-custom-category-${expense.id}`}
-                value={customCategory}
-                onChange={(e) => setCustomCategory(e.target.value)}
-              />
-            </Field>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Amount" htmlFor={`edit-amount-${expense.id}`}>
-              <TextInput
-                id={`edit-amount-${expense.id}`}
-                type="number"
-                inputMode="decimal"
-                min="0.01"
-                step="0.01"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </Field>
-            <Field label="Date" htmlFor={`edit-date-${expense.id}`}>
-              <TextInput
-                id={`edit-date-${expense.id}`}
-                type="date"
-                value={expenseDate}
-                onChange={(e) => setExpenseDate(e.target.value)}
-              />
-            </Field>
-          </div>
-          <Field label="Vendor (optional)" htmlFor={`edit-vendor-${expense.id}`}>
-            <TextInput id={`edit-vendor-${expense.id}`} value={vendor} onChange={(e) => setVendor(e.target.value)} />
-          </Field>
-          <Field label="Note (optional)" htmlFor={`edit-note-${expense.id}`}>
-            <TextInput id={`edit-note-${expense.id}`} value={note} onChange={(e) => setNote(e.target.value)} />
-          </Field>
-          {error && <p className="text-sm text-rose-600">{error}</p>}
-          <div className="flex gap-2">
-            <PrimaryButton onClick={saveEdit} disabled={updateMutation.isPending} className="flex-1">
-              {updateMutation.isPending ? 'Saving…' : 'Save'}
-            </PrimaryButton>
-            <SecondaryButton onClick={() => setEditing(false)} disabled={updateMutation.isPending} className="flex-1">
-              Cancel
-            </SecondaryButton>
-          </div>
-        </div>
-      </li>
-    )
-  }
+              <p className="font-semibold text-slate-900">{category}</p>
+              <p className="mt-2 text-xl font-bold text-slate-900">
+                {money(summary?.by_category[category])}
+              </p>
+              {pendingCountByCategory[category] > 0 && (
+                <span className="absolute top-2 right-2 rounded-full bg-amber-500 px-2 py-0.5 text-xs font-medium text-white">
+                  {pendingCountByCategory[category]} pending
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
 
-  return (
-    <li className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-medium text-slate-900">
-            {expense.category} · {expense.expense_date}
-          </p>
-          {expense.vendor && <p className="text-slate-600">{expense.vendor}</p>}
-          {expense.note && <p className="truncate text-slate-500">{expense.note}</p>}
-          <p className="mt-0.5 text-xs text-slate-400">
-            {expense.source === 'whatsapp_import' ? 'Imported from WhatsApp' : 'Manual entry'}
-          </p>
-        </div>
-        <span className="shrink-0 font-semibold text-slate-900">{money(expense.amount)}</span>
-      </div>
-      <div className="mt-2 flex gap-2">
-        <PrimaryButton onClick={() => approveMutation.mutate(expense.id)} disabled={busy} className="flex-1">
-          Approve
-        </PrimaryButton>
-        <SecondaryButton onClick={() => setEditing(true)} disabled={busy} className="flex-1">
-          Edit
-        </SecondaryButton>
-        <SecondaryButton onClick={() => rejectMutation.mutate(expense.id)} disabled={busy} className="flex-1">
-          Reject
-        </SecondaryButton>
-      </div>
-    </li>
+        <li>
+          {addingCategory ? (
+            <div className="flex h-full flex-col justify-center gap-2 rounded-2xl border border-dashed border-slate-300 p-3">
+              <TextInput
+                autoFocus
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                placeholder="Category name"
+              />
+              <PrimaryButton
+                onClick={() => {
+                  const trimmed = newCategory.trim()
+                  if (!trimmed) return
+                  setSelectedCategory(trimmed)
+                  setNewCategory('')
+                  setAddingCategory(false)
+                }}
+              >
+                Add
+              </PrimaryButton>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAddingCategory(true)}
+              className="flex h-full min-h-24 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-slate-300 text-slate-500 transition-colors active:bg-slate-50"
+            >
+              <PlusIcon className="h-6 w-6" />
+              <span className="text-sm font-medium">New category</span>
+            </button>
+          )}
+        </li>
+      </ul>
+
+      {selectedCategory && (
+        <CategoryExpenseSheet category={selectedCategory} onClose={() => setSelectedCategory(null)} />
+      )}
+    </div>
   )
 }
