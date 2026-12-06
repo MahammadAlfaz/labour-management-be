@@ -7,6 +7,7 @@ from app.modules.house_expenses.schemas import (
     HouseExpenseOut,
     HouseExpenseStatus,
     HouseExpenseSummary,
+    HouseExpenseUpdate,
 )
 from app.modules.house_expenses.service import HouseExpenseService
 
@@ -42,6 +43,15 @@ async def import_expense(
     """Entries read from a source the admin hasn't verified themselves (e.g. a
     WhatsApp bill photo) -- always lands pending, never auto-approved."""
     return await HouseExpenseService().create_from_import(payload, admin_id=current_admin.id)
+
+
+@router.patch("/{expense_id}", response_model=HouseExpenseOut)
+async def update_expense(
+    expense_id: str,
+    payload: HouseExpenseUpdate,
+    current_admin: AdminOut = Depends(get_current_admin),
+) -> HouseExpenseOut:
+    return await HouseExpenseService().update(expense_id, payload, current_admin.id)
 
 
 @router.post("/{expense_id}/approve", response_model=HouseExpenseOut)

@@ -18,6 +18,14 @@ class HouseExpenseCreate(BaseModel):
     vendor: str | None = Field(default=None, max_length=120)
 
 
+class HouseExpenseUpdate(BaseModel):
+    category: str | None = Field(default=None, min_length=1, max_length=60)
+    amount: Decimal | None = Field(default=None, gt=0)
+    expense_date: date | None = None
+    note: str | None = Field(default=None, max_length=300)
+    vendor: str | None = Field(default=None, max_length=120)
+
+
 class HouseExpenseOut(BaseModel):
     id: str
     category: str

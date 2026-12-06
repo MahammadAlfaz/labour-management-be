@@ -41,6 +41,14 @@ export interface HouseExpenseCreateInput {
   vendor?: string
 }
 
+export interface HouseExpenseUpdateInput {
+  category?: string
+  amount?: string
+  expense_date?: string
+  note?: string
+  vendor?: string
+}
+
 export function listHouseExpenses(status?: HouseExpenseStatus) {
   const query = status ? `?status=${status}` : ''
   return apiFetch<HouseExpense[]>(`/house-expenses${query}`)
@@ -53,6 +61,13 @@ export function getHouseExpenseSummary() {
 export function createHouseExpense(input: HouseExpenseCreateInput) {
   return apiFetch<HouseExpense>('/house-expenses', {
     method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export function updateHouseExpense(id: string, input: HouseExpenseUpdateInput) {
+  return apiFetch<HouseExpense>(`/house-expenses/${id}`, {
+    method: 'PATCH',
     body: JSON.stringify(input),
   })
 }

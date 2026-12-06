@@ -5,9 +5,11 @@ import {
   getHouseExpenseSummary,
   listHouseExpenses,
   rejectHouseExpense,
+  updateHouseExpense,
   uploadHouseExpensePhoto,
   type HouseExpenseCreateInput,
   type HouseExpenseStatus,
+  type HouseExpenseUpdateInput,
 } from './api'
 
 export function useHouseExpenses(status?: HouseExpenseStatus) {
@@ -33,6 +35,15 @@ export function useCreateHouseExpense() {
   const invalidate = useInvalidateHouseExpenses()
   return useMutation({
     mutationFn: (input: HouseExpenseCreateInput) => createHouseExpense(input),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateHouseExpense() {
+  const invalidate = useInvalidateHouseExpenses()
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: HouseExpenseUpdateInput }) =>
+      updateHouseExpense(id, input),
     onSuccess: invalidate,
   })
 }

@@ -5,7 +5,7 @@ import pytest
 
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.house_expenses.repository import HouseExpenseRepository
-from app.modules.house_expenses.schemas import HouseExpenseCreate
+from app.modules.house_expenses.schemas import HouseExpenseCreate, HouseExpenseUpdate
 from app.modules.house_expenses.service import HouseExpenseService
 
 UNKNOWN_ID = "507f1f77bcf86cd799439011"
@@ -109,3 +109,36 @@ async def test_approving_an_already_approved_entry_raises_conflict(service):
 async def test_approve_unknown_expense_raises_not_found(service):
     with pytest.raises(NotFoundError):
         await service.approve(UNKNOWN_ID, "admin-1")
+
+
+async def test_update_corrects_a_pending_entrys_fields(service):
+    imported = await service._repo.create(
+        _payload(category="Labour & transport", amount=Decimal("100"), vendor="Guessed Name"),
+        status="pending",
+        source="whatsapp_import",
+        admin_id="admin-1",
+    )
+
+    updated = await service.update(
+        imported.id,
+        HouseExpenseUpdate(category="Structural material", amount=Decimal("9500"), vendor="Sadananda G"),
+        "admin-2",
+    )
+
+    assert updated.category == "Structural material"
+    assert updated.amount == 9500
+    assert updated.vendor == "Sadananda G"
+    assert updated.status == "pending"  # editing doesn't change approval status
+    assert updated.note == "Cement bags"  # untouched fields are preserved
+
+
+async def test_update_an_approved_expense_raises_conflict(service):
+    expense = await service.create(_payload(), "admin-1")
+
+    with pytest.raises(ConflictError):
+        await service.update(expense.id, HouseExpenseUpdate(amount=Decimal("1")), "admin-2")
+
+
+async def test_update_unknown_expense_raises_not_found(service):
+    with pytest.raises(NotFoundError):
+        await service.update(UNKNOWN_ID, HouseExpenseUpdate(amount=Decimal("1")), "admin-1")

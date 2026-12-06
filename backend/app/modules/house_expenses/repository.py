@@ -83,6 +83,32 @@ class HouseExpenseRepository:
         cursor = self._collection.find(query).sort("expense_date", -1)
         return [_to_out(doc) async for doc in cursor]
 
+    async def update(
+        self,
+        expense_id: str,
+        *,
+        category: str,
+        amount: Decimal,
+        expense_date: date,
+        note: str | None,
+        vendor: str | None,
+    ) -> HouseExpenseOut | None:
+        if not ObjectId.is_valid(expense_id):
+            return None
+        await self._collection.update_one(
+            {"_id": ObjectId(expense_id)},
+            {
+                "$set": {
+                    "category": category,
+                    "amount": to_decimal128(amount),
+                    "expense_date": expense_date.isoformat(),
+                    "note": note,
+                    "vendor": vendor,
+                }
+            },
+        )
+        return await self.get_by_id(expense_id)
+
     async def set_status(
         self, expense_id: str, status: HouseExpenseStatus, admin_id: str
     ) -> HouseExpenseOut | None:

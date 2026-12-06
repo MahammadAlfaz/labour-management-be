@@ -11,6 +11,7 @@ from app.modules.house_expenses.schemas import (
     HouseExpenseOut,
     HouseExpenseStatus,
     HouseExpenseSummary,
+    HouseExpenseUpdate,
 )
 
 PHOTO_FOLDER = "house_expenses"
@@ -64,6 +65,37 @@ class HouseExpenseService:
 
     async def list(self, status: HouseExpenseStatus | None = None) -> list[HouseExpenseOut]:
         return await self._repo.list(status)
+
+    async def update(
+        self, expense_id: str, payload: HouseExpenseUpdate, admin_id: str
+    ) -> HouseExpenseOut:
+        """Correct a pending entry's fields -- most useful for an imported
+        entry whose category/amount/vendor I couldn't read with full
+        confidence. Only pending entries are editable; once approved or
+        rejected, the record is settled -- reject and re-enter instead."""
+        before = await self.get(expense_id)
+        if before.status != "pending":
+            raise ConflictError(f"Only pending expenses can be edited (this one is {before.status})")
+
+        updated = await self._repo.update(
+            expense_id,
+            category=payload.category if payload.category is not None else before.category,
+            amount=payload.amount if payload.amount is not None else before.amount,
+            expense_date=payload.expense_date if payload.expense_date is not None else before.expense_date,
+            note=payload.note if payload.note is not None else before.note,
+            vendor=payload.vendor if payload.vendor is not None else before.vendor,
+        )
+        assert updated is not None  # `before` was already fetched successfully above
+
+        await record_audit_log(
+            entity_type="house_expense",
+            entity_id=expense_id,
+            action="update",
+            admin_id=admin_id,
+            before=before.model_dump(mode="json"),
+            after=updated.model_dump(mode="json"),
+        )
+        return updated
 
     async def _set_status(self, expense_id: str, status: HouseExpenseStatus, admin_id: str) -> HouseExpenseOut:
         before = await self.get(expense_id)
