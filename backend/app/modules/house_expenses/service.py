@@ -9,6 +9,7 @@ from app.modules.house_expenses.repository import HouseExpenseRepository
 from app.modules.house_expenses.schemas import (
     HouseExpenseCreate,
     HouseExpenseOut,
+    HouseExpenseSource,
     HouseExpenseStatus,
     HouseExpenseSummary,
     HouseExpenseUpdate,
@@ -35,11 +36,18 @@ class HouseExpenseService:
         return expense
 
     async def create_from_import(
-        self, payload: HouseExpenseCreate, *, photo_bytes: bytes | None = None, admin_id: str
+        self,
+        payload: HouseExpenseCreate,
+        *,
+        source: HouseExpenseSource = "whatsapp_import",
+        photo_bytes: bytes | None = None,
+        admin_id: str,
     ) -> HouseExpenseOut:
-        """An automated read of a WhatsApp bill photo -- always starts pending
-        so a misparsed amount/vendor can't silently count toward totals."""
-        expense = await self._repo.create(payload, status="pending", source="whatsapp_import", admin_id=admin_id)
+        """An entry read from a source the admin hasn't verified themselves
+        (a WhatsApp bill photo, or an existing Sites record being migrated
+        in) -- always starts pending so a misread/miscategorized entry can't
+        silently count toward totals."""
+        expense = await self._repo.create(payload, status="pending", source=source, admin_id=admin_id)
 
         if photo_bytes is not None:
             processed = process_image(photo_bytes)

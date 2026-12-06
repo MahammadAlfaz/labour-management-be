@@ -1,7 +1,7 @@
 import { apiFetch, apiUpload } from '../../lib/apiClient'
 
 export type HouseExpenseStatus = 'pending' | 'approved' | 'rejected'
-export type HouseExpenseSource = 'manual' | 'whatsapp_import'
+export type HouseExpenseSource = 'manual' | 'whatsapp_import' | 'site_import'
 
 export const HOUSE_EXPENSE_CATEGORIES = [
   'Structural material',

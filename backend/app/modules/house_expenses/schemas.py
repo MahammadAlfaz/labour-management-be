@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 HouseExpenseStatus = Literal["pending", "approved", "rejected"]
-HouseExpenseSource = Literal["manual", "whatsapp_import"]
+HouseExpenseSource = Literal["manual", "whatsapp_import", "site_import"]
 
 
 class HouseExpenseCreate(BaseModel):

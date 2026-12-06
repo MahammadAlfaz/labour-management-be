@@ -6,7 +6,7 @@ import PhotoUploader from '../../components/PhotoUploader'
 import { ClipboardIcon } from '../../components/icons'
 import { ApiError } from '../../lib/apiClient'
 import { todayIso } from '../../lib/date'
-import { HOUSE_EXPENSE_CATEGORIES, type HouseExpense } from './api'
+import { HOUSE_EXPENSE_CATEGORIES, type HouseExpense, type HouseExpenseSource } from './api'
 import {
   useApproveHouseExpense,
   useCreateHouseExpense,
@@ -25,6 +25,12 @@ function money(value: string | number | null | undefined) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`
+}
+
+const SOURCE_LABELS: Record<HouseExpenseSource, string> = {
+  whatsapp_import: 'Imported from WhatsApp',
+  site_import: 'Imported from a Site record',
+  manual: 'Manual entry',
 }
 
 export default function CategoryExpenseSheet({
@@ -312,7 +318,7 @@ function PendingExpenseRow({ expense }: { expense: HouseExpense }) {
           {expense.vendor && <p className="text-slate-600">{expense.vendor}</p>}
           {expense.note && <p className="truncate text-slate-500">{expense.note}</p>}
           <p className="mt-0.5 text-xs text-slate-400">
-            {expense.source === 'whatsapp_import' ? 'Imported from WhatsApp' : 'Manual entry'}
+            {SOURCE_LABELS[expense.source]}
           </p>
         </div>
         <span className="shrink-0 font-semibold text-slate-900">{money(expense.amount)}</span>
