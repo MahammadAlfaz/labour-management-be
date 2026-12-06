@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { PrimaryButton, TextInput } from '../../components/form'
 import { PlusIcon } from '../../components/icons'
 import { HOUSE_EXPENSE_CATEGORIES } from './api'
@@ -16,6 +17,23 @@ export default function HouseExpensesPage() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [addingCategory, setAddingCategory] = useState(false)
   const [newCategory, setNewCategory] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  // Captured once at mount, independent of the param-clearing effect below,
+  // so the banner doesn't vanish the instant the URL is cleaned up.
+  const [sharedResult] = useState(() => searchParams.get('shared'))
+
+  useEffect(() => {
+    if (sharedResult === null) return
+    // Clear the query param so a refresh doesn't keep re-showing the banner.
+    setSearchParams(
+      (params) => {
+        params.delete('shared')
+        return params
+      },
+      { replace: true }
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const { data: summary } = useHouseExpenseSummary()
   const { data: pending } = useHouseExpenses('pending')
@@ -40,6 +58,17 @@ export default function HouseExpensesPage() {
 
   return (
     <div className="flex flex-col gap-4 p-4">
+      {sharedResult === '1' && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+          Shared photo received — check "Pending approval" in its category to review it.
+        </div>
+      )}
+      {sharedResult === '0' && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+          Couldn't process that shared photo. Try again, or add the expense manually.
+        </div>
+      )}
+
       <div>
         <p className="text-sm font-medium text-brand-600">TOOLS</p>
         <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">House expenses</h2>

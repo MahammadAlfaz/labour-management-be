@@ -30,6 +30,7 @@ function money(value: string | number | null | undefined) {
 const SOURCE_LABELS: Record<HouseExpenseSource, string> = {
   whatsapp_import: 'Imported from WhatsApp',
   site_import: 'Imported from a Site record',
+  shared_photo: 'Shared from phone',
   manual: 'Manual entry',
 }
 
