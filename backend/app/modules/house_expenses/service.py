@@ -52,11 +52,32 @@ class HouseExpenseService:
         source: HouseExpenseSource = "whatsapp_import",
         photo_bytes: bytes | None = None,
         admin_id: str,
-    ) -> HouseExpenseOut:
+    ) -> HouseExpenseOut | None:
         """An entry read from a source the admin hasn't verified themselves
         (a WhatsApp bill photo, or an existing Sites record being migrated
         in) -- always starts pending so a misread/miscategorized entry can't
-        silently count toward totals."""
+        silently count toward totals.
+
+        Returns None when this is an exact duplicate of an already-pending
+        or already-approved entry (same transaction ID -- re-sharing or
+        forwarding the same payment screenshot always shows the same ID),
+        so nothing new gets created. A softer match on amount+vendor+date
+        alone isn't conclusive enough to block on, so that case still
+        creates the entry, just flagged in the note for review.
+        """
+        if payload.transaction_id:
+            existing = await self._repo.find_by_transaction_id(payload.transaction_id)
+            if existing is not None:
+                return None
+
+        duplicate = await self._repo.find_possible_duplicate(
+            amount=payload.amount, vendor=payload.vendor, expense_date=payload.expense_date
+        )
+        if duplicate is not None:
+            flag = f"Possible duplicate of an entry from {duplicate.expense_date} -- please check before approving."
+            combined_note = f"{flag} {payload.note}" if payload.note else flag
+            payload = payload.model_copy(update={"note": combined_note[:300]})
+
         expense = await self._repo.create(payload, status="pending", source=source, admin_id=admin_id)
 
         if photo_bytes is not None:

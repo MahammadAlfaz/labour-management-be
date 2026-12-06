@@ -24,6 +24,7 @@ export interface HouseExpense {
   created_at: string
   approved_by: string | null
   approved_at: string | null
+  transaction_id: string | null
 }
 
 export interface HouseExpenseSummary {

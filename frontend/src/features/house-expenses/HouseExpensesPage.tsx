@@ -59,6 +59,11 @@ export default function HouseExpensesPage() {
           Couldn't process that shared photo. Try again, or add the expense manually.
         </div>
       )}
+      {sharedResult === 'duplicate' && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          Skipped — this looks like the same payment you already shared, so it wasn't added again.
+        </div>
+      )}
 
       <div>
         <p className="text-sm font-medium text-brand-600">TOOLS</p>

@@ -16,6 +16,11 @@ class HouseExpenseCreate(BaseModel):
     expense_date: date
     note: str | None = Field(default=None, max_length=300)
     vendor: str | None = Field(default=None, max_length=120)
+    # UPI/bank reference number read off a payment screenshot, when visible.
+    # Re-sharing or forwarding the same screenshot always shows the same
+    # ID, which makes it a reliable way to catch an accidental re-import of
+    # the same transaction -- see create_from_import.
+    transaction_id: str | None = Field(default=None, max_length=100)
 
 
 class HouseExpenseUpdate(BaseModel):
@@ -40,6 +45,7 @@ class HouseExpenseOut(BaseModel):
     created_at: datetime
     approved_by: str | None = None
     approved_at: datetime | None = None
+    transaction_id: str | None = None
 
 
 class HouseExpenseSummary(BaseModel):

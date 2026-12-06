@@ -35,6 +35,7 @@ def _to_out(doc: dict) -> HouseExpenseOut:
         created_at=doc["created_at"],
         approved_by=doc.get("approved_by"),
         approved_at=doc.get("approved_at"),
+        transaction_id=doc.get("transaction_id"),
     )
 
 
@@ -56,6 +57,7 @@ class HouseExpenseRepository:
             "expense_date": data.expense_date.isoformat(),
             "note": data.note,
             "vendor": data.vendor,
+            "transaction_id": data.transaction_id,
             "photo_url": None,
             "photo_path": None,
             "status": status,
@@ -141,6 +143,36 @@ class HouseExpenseRepository:
             {"$set": {"photo_path": path, "photo_url": url}},
         )
         return await self.get_by_id(expense_id)
+
+    async def find_by_transaction_id(self, transaction_id: str) -> HouseExpenseOut | None:
+        """An existing pending/approved entry with this exact transaction
+        ID -- re-sharing or forwarding the same payment screenshot always
+        shows the same ID, so this catches an accidental re-import outright.
+        A rejected entry doesn't count as "already there" since it was
+        explicitly dismissed, not counted."""
+        doc = await self._collection.find_one(
+            {"transaction_id": transaction_id, "status": {"$in": ["pending", "approved"]}}
+        )
+        return _to_out(doc) if doc else None
+
+    async def find_possible_duplicate(
+        self, *, amount: Decimal, vendor: str | None, expense_date: date
+    ) -> HouseExpenseOut | None:
+        """A softer signal for receipts with no transaction ID: the same
+        amount, vendor, and date already recorded. Not conclusive on its
+        own (two genuine payments can coincide), so callers flag rather
+        than block on this."""
+        if not vendor:
+            return None
+        doc = await self._collection.find_one(
+            {
+                "amount": to_decimal128(amount),
+                "vendor": vendor,
+                "expense_date": expense_date.isoformat(),
+                "status": {"$in": ["pending", "approved"]},
+            }
+        )
+        return _to_out(doc) if doc else None
 
     async def summary(self) -> tuple[Decimal, Decimal, dict[str, Decimal], int]:
         """Ledger-only totals for this collection: (total_approved,

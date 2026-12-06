@@ -25,6 +25,7 @@ class BillExtraction(BaseModel):
     category: str
     note: str | None
     confidence: Literal["high", "low"]
+    transaction_id: str | None = None
 
 
 def _build_prompt() -> str:
@@ -38,7 +39,9 @@ Return ONLY a single JSON object (no prose, no markdown fences):
 {{"amount": <number or null>, "vendor": "<recipient/shop name or null>", \
 "date": "<YYYY-MM-DD or null>", "category": "<one of {categories}, or \
 \\"Other\\" if none fit>", "note": "<short description, e.g. items \
-purchased, or null>", "confidence": "high" or "low"}}
+purchased, or null>", "confidence": "high" or "low", "transaction_id": \
+"<UPI transaction ID / Google transaction ID / bank reference number \
+shown on the screen, exactly as written, or null if none is visible>"}}
 
 Rules:
 - "amount" is the payment/bill total. If multiple amounts appear (e.g. a \
@@ -50,6 +53,8 @@ person for labour or a transport/auto charge are "Labour & transport"; \
 cement, sand, bricks, steel, aggregate are "Structural material"; pipes, \
 wiring, fixtures are "Electrical & plumbing"; tiles, paint, doors, windows \
 are "Finishing". Use "Other" only when truly none of these fit.
+- "transaction_id" matters for catching an accidental duplicate share of \
+the same payment -- copy it exactly as shown, don't invent or guess one.
 - If the amount is illegible or the image isn't a bill/payment at all, set \
 "amount" to null and "confidence" to "low" rather than guessing a number.
 """
@@ -107,6 +112,7 @@ def _parse_response(text: str) -> BillExtraction:
     note = data.get("note")
     note = str(note)[:300] if note else None
     confidence: Literal["high", "low"] = "low" if str(data.get("confidence", "low")).lower() == "low" else "high"
+    transaction_id = str(data.get("transaction_id"))[:100] if data.get("transaction_id") else None
 
     if amount is None:
         return BillExtraction(
@@ -116,6 +122,7 @@ def _parse_response(text: str) -> BillExtraction:
             category=category,
             note=f"{FAILED_EXTRACTION_NOTE_PREFIX}. {note}" if note else FAILED_EXTRACTION_NOTE_PREFIX,
             confidence="low",
+            transaction_id=transaction_id,
         )
 
     return BillExtraction(
@@ -125,6 +132,7 @@ def _parse_response(text: str) -> BillExtraction:
         category=category,
         note=note,
         confidence=confidence,
+        transaction_id=transaction_id,
     )
 
 

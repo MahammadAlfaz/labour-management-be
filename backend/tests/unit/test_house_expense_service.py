@@ -250,3 +250,75 @@ async def test_summary_site_match_is_case_insensitive_and_exact(service, attenda
 
     assert summary.site_labour_cost == 500
     assert summary.site_travel_cost == 0
+
+
+async def test_create_from_import_skips_an_exact_transaction_id_duplicate(service):
+    first = await service.create_from_import(
+        _payload(vendor="Sadananda G", transaction_id="UPI123456"), admin_id="admin-1"
+    )
+    assert first is not None
+
+    second = await service.create_from_import(
+        _payload(vendor="Sadananda G", transaction_id="UPI123456"), admin_id="admin-1"
+    )
+
+    assert second is None
+    pending = await service.list(status="pending")
+    assert len(pending) == 1  # only the first one was actually created
+
+
+async def test_create_from_import_allows_a_different_transaction_id(service):
+    await service.create_from_import(
+        _payload(vendor="Sadananda G", transaction_id="UPI111"), admin_id="admin-1"
+    )
+    second = await service.create_from_import(
+        _payload(vendor="Sadananda G", transaction_id="UPI222"), admin_id="admin-1"
+    )
+
+    assert second is not None
+    pending = await service.list(status="pending")
+    assert len(pending) == 2
+
+
+async def test_create_from_import_does_not_match_a_rejected_entrys_transaction_id(service):
+    first = await service.create_from_import(
+        _payload(vendor="Sadananda G", transaction_id="UPI999"), admin_id="admin-1"
+    )
+    await service.reject(first.id, "admin-1")
+
+    second = await service.create_from_import(
+        _payload(vendor="Sadananda G", transaction_id="UPI999"), admin_id="admin-1"
+    )
+
+    assert second is not None  # the rejected one doesn't count as "already there"
+
+
+async def test_create_from_import_flags_a_same_amount_vendor_date_match_without_blocking(service):
+    await service.create_from_import(
+        _payload(vendor="Local Store", amount=Decimal("500"), expense_date=date(2026, 3, 1)),
+        admin_id="admin-1",
+    )
+
+    flagged = await service.create_from_import(
+        _payload(vendor="Local Store", amount=Decimal("500"), expense_date=date(2026, 3, 1), note="Tiles"),
+        admin_id="admin-1",
+    )
+
+    assert flagged is not None
+    assert "Possible duplicate" in flagged.note
+    assert "Tiles" in flagged.note  # the original note is preserved alongside the flag
+    pending = await service.list(status="pending")
+    assert len(pending) == 2  # both still exist -- it's a flag, not a block
+
+
+async def test_create_from_import_does_not_flag_without_a_vendor(service):
+    await service.create_from_import(
+        _payload(vendor=None, amount=Decimal("500"), expense_date=date(2026, 3, 1)), admin_id="admin-1"
+    )
+
+    second = await service.create_from_import(
+        _payload(vendor=None, amount=Decimal("500"), expense_date=date(2026, 3, 1)), admin_id="admin-1"
+    )
+
+    assert second is not None
+    assert second.note == "Cement bags"  # unflagged -- no vendor means no reliable match

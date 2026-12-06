@@ -5,6 +5,7 @@ from fastapi.responses import RedirectResponse
 
 from app.config import get_settings
 from app.core.deps import get_current_admin
+from app.core.errors import ConflictError
 from app.core.photo_upload import ALLOWED_CONTENT_TYPES, MAX_UPLOAD_BYTES
 from app.core.security import TokenError, create_access_token, decode_token
 from app.modules.admins.repository import AdminRepository
@@ -89,7 +90,10 @@ async def import_expense(
 ) -> HouseExpenseOut:
     """Entries read from a source the admin hasn't verified themselves (e.g. a
     WhatsApp bill photo) -- always lands pending, never auto-approved."""
-    return await HouseExpenseService().create_from_import(payload, admin_id=current_admin.id)
+    expense = await HouseExpenseService().create_from_import(payload, admin_id=current_admin.id)
+    if expense is None:
+        raise ConflictError("An entry with this transaction ID already exists")
+    return expense
 
 
 @router.post("/share-target")
@@ -133,10 +137,13 @@ async def share_target(
         expense_date=extraction.expense_date or date.today(),
         note=extraction.note,
         vendor=extraction.vendor,
+        transaction_id=extraction.transaction_id,
     )
-    await HouseExpenseService().create_from_import(
+    created = await HouseExpenseService().create_from_import(
         payload, source="shared_photo", photo_bytes=raw_bytes, admin_id=admin.id
     )
+    if created is None:
+        return redirect_to("/house-expenses?shared=duplicate", refreshed_access_token=refreshed_access_token)
     return redirect_to("/house-expenses?shared=1", refreshed_access_token=refreshed_access_token)
 
 

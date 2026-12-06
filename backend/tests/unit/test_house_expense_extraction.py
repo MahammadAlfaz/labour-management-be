@@ -14,7 +14,8 @@ from app.modules.house_expenses.extraction import (
 def test_parses_a_clean_upi_screenshot():
     text = (
         '{"amount": 9500, "vendor": "Sadananda G", "date": "2026-12-05", '
-        '"category": "Structural material", "note": "Cement", "confidence": "high"}'
+        '"category": "Structural material", "note": "Cement", "confidence": "high", '
+        '"transaction_id": "669442058899"}'
     )
 
     result = _parse_response(text)
@@ -23,6 +24,18 @@ def test_parses_a_clean_upi_screenshot():
     assert result.vendor == "Sadananda G"
     assert result.expense_date == date(2026, 12, 5)
     assert result.category == "Structural material"
+    assert result.transaction_id == "669442058899"
+
+
+def test_missing_transaction_id_is_null():
+    text = (
+        '{"amount": 500, "vendor": "Shop", "date": null, "category": "Finishing", '
+        '"note": null, "confidence": "high"}'
+    )
+
+    result = _parse_response(text)
+
+    assert result.transaction_id is None
     assert result.confidence == "high"
 
 

@@ -77,3 +77,26 @@ async def test_share_with_garbage_cookies_redirects_to_login():
 
     assert response.status_code == 303
     assert response.headers["location"].endswith("/")
+
+
+async def test_resharing_the_same_transaction_id_is_flagged_as_a_duplicate(admin, monkeypatch):
+    async def fake_generate_with_transaction_id(**kwargs):
+        return (
+            '{"amount": 500, "vendor": "Test Vendor", "date": "2026-12-01", '
+            '"category": "Finishing", "note": "test note", "confidence": "high", '
+            '"transaction_id": "SAME-ID-123"}'
+        )
+
+    monkeypatch.setattr(
+        "app.modules.house_expenses.extraction.generate_content_from_image",
+        fake_generate_with_transaction_id,
+    )
+    access_token = create_access_token(admin.id, admin.email)
+
+    first = await _post_share({"access_token": access_token})
+    assert "shared=1" in first.headers["location"]
+
+    second = await _post_share({"access_token": access_token})
+
+    assert second.status_code == 303
+    assert "shared=duplicate" in second.headers["location"]
