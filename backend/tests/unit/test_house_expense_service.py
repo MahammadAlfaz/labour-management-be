@@ -178,11 +178,26 @@ async def test_update_corrects_a_pending_entrys_fields(service):
     assert updated.note == "Cement bags"  # untouched fields are preserved
 
 
-async def test_update_an_approved_expense_raises_conflict(service):
-    expense = await service.create(_payload(), "admin-1")
+async def test_update_can_correct_an_already_approved_expense(service):
+    expense = await service.create(_payload(amount=Decimal("1000")), "admin-1")
+
+    updated = await service.update(
+        expense.id, HouseExpenseUpdate(amount=Decimal("1200"), vendor="Corrected Vendor"), "admin-2"
+    )
+
+    assert updated.status == "approved"  # editing doesn't change approval status
+    assert updated.amount == 1200
+    assert updated.vendor == "Corrected Vendor"
+
+
+async def test_update_a_rejected_expense_raises_conflict(service):
+    imported = await service._repo.create(
+        _payload(), status="pending", source="whatsapp_import", admin_id="admin-1"
+    )
+    await service.reject(imported.id, "admin-1")
 
     with pytest.raises(ConflictError):
-        await service.update(expense.id, HouseExpenseUpdate(amount=Decimal("1")), "admin-2")
+        await service.update(imported.id, HouseExpenseUpdate(amount=Decimal("1")), "admin-2")
 
 
 async def test_update_unknown_expense_raises_not_found(service):

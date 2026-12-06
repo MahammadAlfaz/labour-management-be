@@ -205,36 +205,8 @@ function ExpensePhoto({ expense }: { expense: HouseExpense }) {
   )
 }
 
-function ApprovedExpenseRow({ expense }: { expense: HouseExpense }) {
-  const rejectMutation = useRejectHouseExpense()
-
-  return (
-    <li className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-medium text-slate-900">{expense.expense_date}</p>
-          {expense.vendor && <p className="text-slate-600">{expense.vendor}</p>}
-          {expense.note && <p className="truncate text-slate-500">{expense.note}</p>}
-        </div>
-        <span className="shrink-0 font-semibold text-emerald-700">{money(expense.amount)}</span>
-      </div>
-      <div className="mt-2 border-t border-slate-100 pt-2">
-        <ExpensePhoto expense={expense} />
-      </div>
-      <DangerButton
-        onClick={() => rejectMutation.mutate(expense.id)}
-        disabled={rejectMutation.isPending}
-        className="mt-2 w-full"
-      >
-        {rejectMutation.isPending ? 'Removing…' : 'Remove'}
-      </DangerButton>
-    </li>
-  )
-}
-
-function PendingExpenseRow({ expense }: { expense: HouseExpense }) {
+function ExpenseEditForm({ expense, onDone }: { expense: HouseExpense; onDone: () => void }) {
   const categories = useAllHouseExpenseCategories()
-  const [editing, setEditing] = useState(false)
   const isKnownCategory = categories.includes(expense.category)
   const [categoryChoice, setCategoryChoice] = useState(isKnownCategory ? expense.category : CUSTOM_CATEGORY_VALUE)
   const [customCategory, setCustomCategory] = useState(isKnownCategory ? '' : expense.category)
@@ -244,10 +216,7 @@ function PendingExpenseRow({ expense }: { expense: HouseExpense }) {
   const [note, setNote] = useState(expense.note ?? '')
   const [error, setError] = useState<string | null>(null)
 
-  const approveMutation = useApproveHouseExpense()
-  const rejectMutation = useRejectHouseExpense()
   const updateMutation = useUpdateHouseExpense()
-  const busy = approveMutation.isPending || rejectMutation.isPending || updateMutation.isPending
   const isCustom = categoryChoice === CUSTOM_CATEGORY_VALUE
 
   async function saveEdit() {
@@ -272,76 +241,128 @@ function PendingExpenseRow({ expense }: { expense: HouseExpense }) {
           note: note.trim(),
         },
       })
-      setEditing(false)
+      onDone()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save the changes.')
     }
   }
 
+  return (
+    <div className="flex flex-col gap-3">
+      <Field label="Category" htmlFor={`edit-category-${expense.id}`}>
+        <Select
+          id={`edit-category-${expense.id}`}
+          value={categoryChoice}
+          onChange={(e) => setCategoryChoice(e.target.value)}
+        >
+          {categories.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+          <option value={CUSTOM_CATEGORY_VALUE}>Other (custom)</option>
+        </Select>
+      </Field>
+      {isCustom && (
+        <Field label="Custom category" htmlFor={`edit-custom-category-${expense.id}`}>
+          <TextInput
+            id={`edit-custom-category-${expense.id}`}
+            value={customCategory}
+            onChange={(e) => setCustomCategory(e.target.value)}
+          />
+        </Field>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Amount" htmlFor={`edit-amount-${expense.id}`}>
+          <TextInput
+            id={`edit-amount-${expense.id}`}
+            type="number"
+            inputMode="decimal"
+            min="0.01"
+            step="0.01"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </Field>
+        <Field label="Date" htmlFor={`edit-date-${expense.id}`}>
+          <TextInput
+            id={`edit-date-${expense.id}`}
+            type="date"
+            value={expenseDate}
+            onChange={(e) => setExpenseDate(e.target.value)}
+          />
+        </Field>
+      </div>
+      <Field label="Vendor (optional)" htmlFor={`edit-vendor-${expense.id}`}>
+        <TextInput id={`edit-vendor-${expense.id}`} value={vendor} onChange={(e) => setVendor(e.target.value)} />
+      </Field>
+      <Field label="Note (optional)" htmlFor={`edit-note-${expense.id}`}>
+        <TextInput id={`edit-note-${expense.id}`} value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      {error && <p className="text-sm text-rose-600">{error}</p>}
+      <div className="flex gap-2">
+        <PrimaryButton onClick={saveEdit} disabled={updateMutation.isPending} className="flex-1">
+          {updateMutation.isPending ? 'Saving…' : 'Save'}
+        </PrimaryButton>
+        <SecondaryButton onClick={onDone} disabled={updateMutation.isPending} className="flex-1">
+          Cancel
+        </SecondaryButton>
+      </div>
+    </div>
+  )
+}
+
+function ApprovedExpenseRow({ expense }: { expense: HouseExpense }) {
+  const [editing, setEditing] = useState(false)
+  const rejectMutation = useRejectHouseExpense()
+
+  if (editing) {
+    return (
+      <li className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
+        <ExpenseEditForm expense={expense} onDone={() => setEditing(false)} />
+      </li>
+    )
+  }
+
+  return (
+    <li className="rounded-xl border border-slate-200 bg-white p-3 text-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-medium text-slate-900">{expense.expense_date}</p>
+          {expense.vendor && <p className="text-slate-600">{expense.vendor}</p>}
+          {expense.note && <p className="truncate text-slate-500">{expense.note}</p>}
+        </div>
+        <span className="shrink-0 font-semibold text-emerald-700">{money(expense.amount)}</span>
+      </div>
+      <div className="mt-2 border-t border-slate-100 pt-2">
+        <ExpensePhoto expense={expense} />
+      </div>
+      <div className="mt-2 flex gap-2">
+        <SecondaryButton onClick={() => setEditing(true)} disabled={rejectMutation.isPending} className="flex-1">
+          Edit
+        </SecondaryButton>
+        <DangerButton
+          onClick={() => rejectMutation.mutate(expense.id)}
+          disabled={rejectMutation.isPending}
+          className="flex-1"
+        >
+          {rejectMutation.isPending ? 'Removing…' : 'Remove'}
+        </DangerButton>
+      </div>
+    </li>
+  )
+}
+
+function PendingExpenseRow({ expense }: { expense: HouseExpense }) {
+  const [editing, setEditing] = useState(false)
+  const approveMutation = useApproveHouseExpense()
+  const rejectMutation = useRejectHouseExpense()
+  const busy = approveMutation.isPending || rejectMutation.isPending
+
   if (editing) {
     return (
       <li className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
-        <div className="flex flex-col gap-3">
-          <Field label="Category" htmlFor={`edit-category-${expense.id}`}>
-            <Select
-              id={`edit-category-${expense.id}`}
-              value={categoryChoice}
-              onChange={(e) => setCategoryChoice(e.target.value)}
-            >
-              {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-              <option value={CUSTOM_CATEGORY_VALUE}>Other (custom)</option>
-            </Select>
-          </Field>
-          {isCustom && (
-            <Field label="Custom category" htmlFor={`edit-custom-category-${expense.id}`}>
-              <TextInput
-                id={`edit-custom-category-${expense.id}`}
-                value={customCategory}
-                onChange={(e) => setCustomCategory(e.target.value)}
-              />
-            </Field>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Amount" htmlFor={`edit-amount-${expense.id}`}>
-              <TextInput
-                id={`edit-amount-${expense.id}`}
-                type="number"
-                inputMode="decimal"
-                min="0.01"
-                step="0.01"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </Field>
-            <Field label="Date" htmlFor={`edit-date-${expense.id}`}>
-              <TextInput
-                id={`edit-date-${expense.id}`}
-                type="date"
-                value={expenseDate}
-                onChange={(e) => setExpenseDate(e.target.value)}
-              />
-            </Field>
-          </div>
-          <Field label="Vendor (optional)" htmlFor={`edit-vendor-${expense.id}`}>
-            <TextInput id={`edit-vendor-${expense.id}`} value={vendor} onChange={(e) => setVendor(e.target.value)} />
-          </Field>
-          <Field label="Note (optional)" htmlFor={`edit-note-${expense.id}`}>
-            <TextInput id={`edit-note-${expense.id}`} value={note} onChange={(e) => setNote(e.target.value)} />
-          </Field>
-          {error && <p className="text-sm text-rose-600">{error}</p>}
-          <div className="flex gap-2">
-            <PrimaryButton onClick={saveEdit} disabled={updateMutation.isPending} className="flex-1">
-              {updateMutation.isPending ? 'Saving…' : 'Save'}
-            </PrimaryButton>
-            <SecondaryButton onClick={() => setEditing(false)} disabled={updateMutation.isPending} className="flex-1">
-              Cancel
-            </SecondaryButton>
-          </div>
-        </div>
+        <ExpenseEditForm expense={expense} onDone={() => setEditing(false)} />
       </li>
     )
   }

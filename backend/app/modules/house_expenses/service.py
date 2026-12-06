@@ -135,13 +135,15 @@ class HouseExpenseService:
     async def update(
         self, expense_id: str, payload: HouseExpenseUpdate, admin_id: str
     ) -> HouseExpenseOut:
-        """Correct a pending entry's fields -- most useful for an imported
-        entry whose category/amount/vendor I couldn't read with full
-        confidence. Only pending entries are editable; once approved or
-        rejected, the record is settled -- reject and re-enter instead."""
+        """Correct a pending or approved entry's fields -- useful for an
+        imported entry whose category/amount/vendor I couldn't read with
+        full confidence, or for fixing a typo after approval instead of
+        removing and re-entering the whole thing. A rejected entry was
+        explicitly dismissed as wrong, so it isn't editable -- add a fresh
+        entry instead."""
         before = await self.get(expense_id)
-        if before.status != "pending":
-            raise ConflictError(f"Only pending expenses can be edited (this one is {before.status})")
+        if before.status == "rejected":
+            raise ConflictError("A rejected expense can't be edited -- add a new entry instead")
 
         updated = await self._repo.update(
             expense_id,
