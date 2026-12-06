@@ -34,17 +34,18 @@ class HouseExpenseService:
         return expense
 
     async def create_from_import(
-        self, payload: HouseExpenseCreate, *, photo_bytes: bytes, admin_id: str
+        self, payload: HouseExpenseCreate, *, photo_bytes: bytes | None = None, admin_id: str
     ) -> HouseExpenseOut:
         """An automated read of a WhatsApp bill photo -- always starts pending
         so a misparsed amount/vendor can't silently count toward totals."""
         expense = await self._repo.create(payload, status="pending", source="whatsapp_import", admin_id=admin_id)
 
-        processed = process_image(photo_bytes)
-        result = await upload_image(
-            folder=f"{PHOTO_FOLDER}/{expense.id}", content=processed, content_type="image/jpeg"
-        )
-        expense = await self._repo.set_photo(expense.id, path=result["path"], url=result["url"])
+        if photo_bytes is not None:
+            processed = process_image(photo_bytes)
+            result = await upload_image(
+                folder=f"{PHOTO_FOLDER}/{expense.id}", content=processed, content_type="image/jpeg"
+            )
+            expense = await self._repo.set_photo(expense.id, path=result["path"], url=result["url"])
 
         await record_audit_log(
             entity_type="house_expense",

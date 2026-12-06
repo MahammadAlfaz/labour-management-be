@@ -34,6 +34,16 @@ async def create_expense(
     return await HouseExpenseService().create(payload, current_admin.id)
 
 
+@router.post("/import", response_model=HouseExpenseOut, status_code=201)
+async def import_expense(
+    payload: HouseExpenseCreate,
+    current_admin: AdminOut = Depends(get_current_admin),
+) -> HouseExpenseOut:
+    """Entries read from a source the admin hasn't verified themselves (e.g. a
+    WhatsApp bill photo) -- always lands pending, never auto-approved."""
+    return await HouseExpenseService().create_from_import(payload, admin_id=current_admin.id)
+
+
 @router.post("/{expense_id}/approve", response_model=HouseExpenseOut)
 async def approve_expense(
     expense_id: str, current_admin: AdminOut = Depends(get_current_admin)
