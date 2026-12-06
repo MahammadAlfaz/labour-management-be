@@ -3,11 +3,13 @@ import BottomSheet from '../../components/BottomSheet'
 import EmptyState from '../../components/EmptyState'
 import { DangerButton, Field, PrimaryButton, SecondaryButton, Select, TextInput } from '../../components/form'
 import PhotoUploader from '../../components/PhotoUploader'
-import { ClipboardIcon } from '../../components/icons'
+import { ClipboardIcon, PlusIcon } from '../../components/icons'
 import { ApiError } from '../../lib/apiClient'
 import { todayIso } from '../../lib/date'
-import { HOUSE_EXPENSE_CATEGORIES, type HouseExpense, type HouseExpenseSource } from './api'
+import { CategoryIcon } from './categoryIcons'
+import type { HouseExpense, HouseExpenseSource } from './api'
 import {
+  useAllHouseExpenseCategories,
   useApproveHouseExpense,
   useCreateHouseExpense,
   useHouseExpenseSummary,
@@ -36,11 +38,14 @@ const SOURCE_LABELS: Record<HouseExpenseSource, string> = {
 
 export default function CategoryExpenseSheet({
   category,
+  startWithFormOpen = false,
   onClose,
 }: {
   category: string
+  startWithFormOpen?: boolean
   onClose: () => void
 }) {
+  const [addingExpense, setAddingExpense] = useState(startWithFormOpen)
   const [amount, setAmount] = useState('')
   const [expenseDate, setExpenseDate] = useState(todayIso())
   const [vendor, setVendor] = useState('')
@@ -73,6 +78,7 @@ export default function CategoryExpenseSheet({
       setAmount('')
       setVendor('')
       setNote('')
+      setAddingExpense(false)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not save the expense.')
     }
@@ -81,57 +87,78 @@ export default function CategoryExpenseSheet({
   return (
     <BottomSheet title={category} onClose={onClose}>
       <div className="flex flex-col gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-3">
-          <p className="text-xs text-slate-500">Total cost</p>
-          <p className="mt-1 text-xl font-bold text-slate-900">{money(totalCost)}</p>
+        <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+            <CategoryIcon category={category} className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-xs text-slate-500">Total cost</p>
+            <p className="mt-0.5 text-xl font-bold text-slate-900">{money(totalCost)}</p>
+          </div>
         </div>
 
-        <div className="flex flex-col gap-3 rounded-xl bg-slate-50 p-3">
-          <p className="font-medium text-slate-800">Add expense</p>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Amount" htmlFor="category-expense-amount">
+        {addingExpense ? (
+          <div className="flex flex-col gap-3 rounded-xl bg-slate-50 p-3">
+            <p className="font-medium text-slate-800">Add expense</p>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Amount" htmlFor="category-expense-amount">
+                <TextInput
+                  id="category-expense-amount"
+                  type="number"
+                  inputMode="decimal"
+                  min="0.01"
+                  step="0.01"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="0.00"
+                  autoFocus
+                />
+              </Field>
+              <Field label="Date" htmlFor="category-expense-date">
+                <TextInput
+                  id="category-expense-date"
+                  type="date"
+                  value={expenseDate}
+                  onChange={(e) => setExpenseDate(e.target.value)}
+                />
+              </Field>
+            </div>
+            <Field label="Vendor (optional)" htmlFor="category-expense-vendor">
               <TextInput
-                id="category-expense-amount"
-                type="number"
-                inputMode="decimal"
-                min="0.01"
-                step="0.01"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="0.00"
-                autoFocus
+                id="category-expense-vendor"
+                value={vendor}
+                onChange={(e) => setVendor(e.target.value)}
+                placeholder="e.g. Sri Hardware Store"
               />
             </Field>
-            <Field label="Date" htmlFor="category-expense-date">
+            <Field label="Note (optional)" htmlFor="category-expense-note">
               <TextInput
-                id="category-expense-date"
-                type="date"
-                value={expenseDate}
-                onChange={(e) => setExpenseDate(e.target.value)}
+                id="category-expense-note"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="e.g. 20 cement bags"
               />
             </Field>
+            {error && <p className="text-sm text-rose-600">{error}</p>}
+            <div className="flex gap-2">
+              <PrimaryButton onClick={addExpense} disabled={createMutation.isPending} className="flex-1">
+                {createMutation.isPending ? 'Saving…' : 'Save'}
+              </PrimaryButton>
+              <SecondaryButton
+                onClick={() => setAddingExpense(false)}
+                disabled={createMutation.isPending}
+                className="flex-1"
+              >
+                Cancel
+              </SecondaryButton>
+            </div>
           </div>
-          <Field label="Vendor (optional)" htmlFor="category-expense-vendor">
-            <TextInput
-              id="category-expense-vendor"
-              value={vendor}
-              onChange={(e) => setVendor(e.target.value)}
-              placeholder="e.g. Sri Hardware Store"
-            />
-          </Field>
-          <Field label="Note (optional)" htmlFor="category-expense-note">
-            <TextInput
-              id="category-expense-note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. 20 cement bags"
-            />
-          </Field>
-          {error && <p className="text-sm text-rose-600">{error}</p>}
-          <PrimaryButton onClick={addExpense} disabled={createMutation.isPending} className="w-full">
-            {createMutation.isPending ? 'Saving…' : 'Add expense'}
+        ) : (
+          <PrimaryButton onClick={() => setAddingExpense(true)} className="flex w-full items-center justify-center gap-2">
+            <PlusIcon className="h-5 w-5" />
+            Add expense
           </PrimaryButton>
-        </div>
+        )}
 
         {pending.length > 0 && (
           <div>
@@ -208,10 +235,11 @@ function ApprovedExpenseRow({ expense }: { expense: HouseExpense }) {
 }
 
 function PendingExpenseRow({ expense }: { expense: HouseExpense }) {
+  const categories = useAllHouseExpenseCategories()
   const [editing, setEditing] = useState(false)
-  const isPresetCategory = (HOUSE_EXPENSE_CATEGORIES as readonly string[]).includes(expense.category)
-  const [categoryChoice, setCategoryChoice] = useState(isPresetCategory ? expense.category : CUSTOM_CATEGORY_VALUE)
-  const [customCategory, setCustomCategory] = useState(isPresetCategory ? '' : expense.category)
+  const isKnownCategory = categories.includes(expense.category)
+  const [categoryChoice, setCategoryChoice] = useState(isKnownCategory ? expense.category : CUSTOM_CATEGORY_VALUE)
+  const [customCategory, setCustomCategory] = useState(isKnownCategory ? '' : expense.category)
   const [amount, setAmount] = useState(expense.amount)
   const [expenseDate, setExpenseDate] = useState(expense.expense_date)
   const [vendor, setVendor] = useState(expense.vendor ?? '')
@@ -262,7 +290,7 @@ function PendingExpenseRow({ expense }: { expense: HouseExpense }) {
               value={categoryChoice}
               onChange={(e) => setCategoryChoice(e.target.value)}
             >
-              {HOUSE_EXPENSE_CATEGORIES.map((c) => (
+              {categories.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>

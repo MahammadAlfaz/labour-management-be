@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PrimaryButton, TextInput } from '../../components/form'
 import { PlusIcon } from '../../components/icons'
-import { HOUSE_EXPENSE_CATEGORIES } from './api'
-import { useHouseExpenseSummary, useHouseExpenses } from './useHouseExpenses'
+import { CategoryIcon } from './categoryIcons'
+import { useAllHouseExpenseCategories, useHouseExpenseSummary, useHouseExpenses } from './useHouseExpenses'
 import CategoryExpenseSheet from './CategoryExpenseSheet'
 
 function money(value: string | number | null | undefined) {
@@ -14,7 +14,7 @@ function money(value: string | number | null | undefined) {
 }
 
 export default function HouseExpensesPage() {
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
+  const [selectedCategory, setSelectedCategory] = useState<{ name: string; isNew: boolean } | null>(null)
   const [addingCategory, setAddingCategory] = useState(false)
   const [newCategory, setNewCategory] = useState('')
   const [searchParams, setSearchParams] = useSearchParams()
@@ -37,16 +37,7 @@ export default function HouseExpensesPage() {
 
   const { data: summary } = useHouseExpenseSummary()
   const { data: pending } = useHouseExpenses('pending')
-  const { data: approved } = useHouseExpenses('approved')
-
-  // Always show the preset categories, plus any custom category that's
-  // actually been used, so a one-off "Other" entry still gets its own tile.
-  const categories = useMemo(() => {
-    const set = new Set<string>(HOUSE_EXPENSE_CATEGORIES)
-    pending?.forEach((e) => set.add(e.category))
-    approved?.forEach((e) => set.add(e.category))
-    return Array.from(set)
-  }, [pending, approved])
+  const categories = useAllHouseExpenseCategories()
 
   const pendingCountByCategory = useMemo(() => {
     const map: Record<string, number> = {}
@@ -93,25 +84,30 @@ export default function HouseExpensesPage() {
       )}
 
       <ul className="grid grid-cols-2 gap-3">
-        {categories.map((category) => (
-          <li key={category}>
-            <button
-              type="button"
-              onClick={() => setSelectedCategory(category)}
-              className="relative w-full cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-colors active:bg-slate-50"
-            >
-              <p className="font-semibold text-slate-900">{category}</p>
-              <p className="mt-2 text-xl font-bold text-slate-900">
-                {money(summary?.by_category[category])}
-              </p>
-              {pendingCountByCategory[category] > 0 && (
-                <span className="absolute top-2 right-2 rounded-full bg-amber-500 px-2 py-0.5 text-xs font-medium text-white">
-                  {pendingCountByCategory[category]} pending
+        {categories.map((category) => {
+          return (
+            <li key={category}>
+              <button
+                type="button"
+                onClick={() => setSelectedCategory({ name: category, isNew: false })}
+                className="relative w-full cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-colors active:bg-slate-50"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+                  <CategoryIcon category={category} className="h-5 w-5" />
                 </span>
-              )}
-            </button>
-          </li>
-        ))}
+                <p className="mt-2 font-semibold text-slate-900">{category}</p>
+                <p className="mt-1 text-xl font-bold text-slate-900">
+                  {money(summary?.by_category[category])}
+                </p>
+                {pendingCountByCategory[category] > 0 && (
+                  <span className="absolute top-2 right-2 rounded-full bg-amber-500 px-2 py-0.5 text-xs font-medium text-white">
+                    {pendingCountByCategory[category]} pending
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
 
         <li>
           {addingCategory ? (
@@ -126,7 +122,7 @@ export default function HouseExpensesPage() {
                 onClick={() => {
                   const trimmed = newCategory.trim()
                   if (!trimmed) return
-                  setSelectedCategory(trimmed)
+                  setSelectedCategory({ name: trimmed, isNew: true })
                   setNewCategory('')
                   setAddingCategory(false)
                 }}
@@ -148,7 +144,11 @@ export default function HouseExpensesPage() {
       </ul>
 
       {selectedCategory && (
-        <CategoryExpenseSheet category={selectedCategory} onClose={() => setSelectedCategory(null)} />
+        <CategoryExpenseSheet
+          category={selectedCategory.name}
+          startWithFormOpen={selectedCategory.isNew}
+          onClose={() => setSelectedCategory(null)}
+        />
       )}
     </div>
   )

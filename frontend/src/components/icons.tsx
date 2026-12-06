@@ -177,3 +177,47 @@ export function HouseIcon(props: IconProps) {
     </svg>
   )
 }
+
+/** Structural material: a running-bond brick stack. */
+export function MaterialIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="3" y="13.5" width="7" height="5" rx="0.5" />
+      <rect x="10" y="13.5" width="7" height="5" rx="0.5" />
+      <rect x="17" y="13.5" width="4" height="5" rx="0.5" />
+      <rect x="3" y="8.5" width="4" height="5" rx="0.5" />
+      <rect x="7" y="8.5" width="7" height="5" rx="0.5" />
+      <rect x="14" y="8.5" width="7" height="5" rx="0.5" />
+    </svg>
+  )
+}
+
+/** Electrical & plumbing: a wrench. */
+export function WrenchIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M21 7.3a4.5 4.5 0 0 1-6.1 4.2L7.3 19a2 2 0 0 1-2.8-2.8l7.5-7.6A4.5 4.5 0 0 1 18.2 3l-3 3 1.8 1.8 3-3c.6.9 1 1.9 1 3.1Z" />
+    </svg>
+  )
+}
+
+/** Finishing: a paint roller. */
+export function PaintRollerIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="3" y="4" width="14" height="6" rx="1.5" />
+      <path d="M8 10v3" />
+      <path d="M8 13h5a1 1 0 0 1 1 1v6" />
+    </svg>
+  )
+}
+
+/** Generic fallback for a custom category. */
+export function TagIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M12.5 3.5 20 11a2 2 0 0 1 0 2.8l-6.2 6.2a2 2 0 0 1-2.8 0L3.5 12.5V5a1.5 1.5 0 0 1 1.5-1.5h7.5Z" />
+      <circle cx="8" cy="8.5" r="1.3" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}

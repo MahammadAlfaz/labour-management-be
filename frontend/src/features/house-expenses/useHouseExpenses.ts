@@ -1,8 +1,10 @@
+import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   approveHouseExpense,
   createHouseExpense,
   getHouseExpenseSummary,
+  HOUSE_EXPENSE_CATEGORIES,
   listHouseExpenses,
   rejectHouseExpense,
   removeHouseExpensePhoto,
@@ -18,6 +20,21 @@ export function useHouseExpenses(status?: HouseExpenseStatus) {
     queryKey: ['house-expenses', status ?? 'all'],
     queryFn: () => listHouseExpenses(status),
   })
+}
+
+/** Preset categories plus any custom one that's actually been used, so a
+ * category created once shows up as a real option everywhere afterward
+ * instead of needing to be retyped via "Other" each time. */
+export function useAllHouseExpenseCategories() {
+  const { data: pending } = useHouseExpenses('pending')
+  const { data: approved } = useHouseExpenses('approved')
+
+  return useMemo(() => {
+    const set = new Set<string>(HOUSE_EXPENSE_CATEGORIES)
+    pending?.forEach((e) => set.add(e.category))
+    approved?.forEach((e) => set.add(e.category))
+    return Array.from(set)
+  }, [pending, approved])
 }
 
 export function useHouseExpenseSummary() {
