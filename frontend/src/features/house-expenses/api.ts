@@ -53,6 +53,17 @@ export interface HouseExpenseUpdateInput {
   vendor?: string
 }
 
+export function listHouseExpenseCategories() {
+  return apiFetch<string[]>('/house-expenses/categories')
+}
+
+export function createHouseExpenseCategory(name: string) {
+  return apiFetch<string>('/house-expenses/categories', {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  })
+}
+
 export function listHouseExpenses(status?: HouseExpenseStatus) {
   const query = status ? `?status=${status}` : ''
   return apiFetch<HouseExpense[]>(`/house-expenses${query}`)

@@ -13,6 +13,7 @@ from app.modules.admins.schemas import AdminOut
 from app.modules.auth.router import _set_auth_cookies
 from app.modules.house_expenses.extraction import extract_bill_from_image
 from app.modules.house_expenses.schemas import (
+    HouseExpenseCategoryCreate,
     HouseExpenseCreate,
     HouseExpenseOut,
     HouseExpenseStatus,
@@ -65,6 +66,20 @@ async def _resolve_admin_for_share(
 @router.get("/summary", response_model=HouseExpenseSummary)
 async def get_summary(_current_admin: AdminOut = Depends(get_current_admin)) -> HouseExpenseSummary:
     return await HouseExpenseService().summary()
+
+
+@router.get("/categories", response_model=list[str])
+async def list_categories(_current_admin: AdminOut = Depends(get_current_admin)) -> list[str]:
+    return await HouseExpenseService().list_categories()
+
+
+@router.post("/categories", response_model=str, status_code=201)
+async def create_category(
+    payload: HouseExpenseCategoryCreate, current_admin: AdminOut = Depends(get_current_admin)
+) -> str:
+    """Creates the category outright (even with zero expenses in it yet),
+    so naming one and tapping Add is itself a saved action."""
+    return await HouseExpenseService().create_category(payload.name, current_admin.id)
 
 
 @router.get("", response_model=list[HouseExpenseOut])

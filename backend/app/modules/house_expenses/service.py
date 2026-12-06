@@ -8,7 +8,7 @@ from app.core.image_processing import process_image
 from app.core.money import zero
 from app.core.photo_upload import handle_photo_upload
 from app.core.supabase_storage import delete_image, upload_image
-from app.modules.house_expenses.repository import HouseExpenseRepository
+from app.modules.house_expenses.repository import HouseExpenseCategoryRepository, HouseExpenseRepository
 from app.modules.house_expenses.schemas import (
     HouseExpenseCreate,
     HouseExpenseOut,
@@ -28,9 +28,11 @@ class HouseExpenseService:
         self,
         repo: HouseExpenseRepository | None = None,
         site_repo: SiteRepository | None = None,
+        category_repo: HouseExpenseCategoryRepository | None = None,
     ):
         self._repo = repo or HouseExpenseRepository()
         self._site_repo = site_repo or SiteRepository()
+        self._category_repo = category_repo or HouseExpenseCategoryRepository()
 
     async def create(self, payload: HouseExpenseCreate, admin_id: str) -> HouseExpenseOut:
         """Manual entry: the admin typed this in themselves, so it's trusted
@@ -44,6 +46,31 @@ class HouseExpenseService:
             after=expense.model_dump(mode="json"),
         )
         return expense
+
+    async def create_category(self, name: str, admin_id: str) -> str:
+        """Creates a named category outright, with zero expenses in it --
+        otherwise a category only exists implicitly once an expense uses
+        it, so naming one and tapping Add appeared to do nothing until an
+        actual expense was also entered."""
+        trimmed = name.strip()
+        if not trimmed:
+            raise ConflictError("Enter a category name")
+
+        existing = await self._category_repo.get_by_name(trimmed)
+        if existing is not None:
+            return existing
+
+        created = await self._category_repo.create(trimmed, admin_id)
+        await record_audit_log(
+            entity_type="house_expense_category", entity_id=created, action="create", admin_id=admin_id
+        )
+        return created
+
+    async def list_categories(self) -> list[str]:
+        """Explicitly-created custom categories only -- preset categories
+        live in the frontend, and categories implied by existing expense
+        records are derived there from the expense list itself."""
+        return await self._category_repo.list()
 
     async def create_from_import(
         self,

@@ -48,6 +48,10 @@ class HouseExpenseOut(BaseModel):
     transaction_id: str | None = None
 
 
+class HouseExpenseCategoryCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
 class HouseExpenseSummary(BaseModel):
     total_approved: Decimal
     total_pending: Decimal

@@ -2,8 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PrimaryButton, TextInput } from '../../components/form'
 import { PlusIcon } from '../../components/icons'
+import { ApiError } from '../../lib/apiClient'
 import { CategoryIcon } from './categoryIcons'
-import { useAllHouseExpenseCategories, useHouseExpenseSummary, useHouseExpenses } from './useHouseExpenses'
+import {
+  useAllHouseExpenseCategories,
+  useCreateHouseExpenseCategory,
+  useHouseExpenseSummary,
+  useHouseExpenses,
+} from './useHouseExpenses'
 import CategoryExpenseSheet from './CategoryExpenseSheet'
 
 function money(value: string | number | null | undefined) {
@@ -14,9 +20,11 @@ function money(value: string | number | null | undefined) {
 }
 
 export default function HouseExpensesPage() {
-  const [selectedCategory, setSelectedCategory] = useState<{ name: string; isNew: boolean } | null>(null)
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [addingCategory, setAddingCategory] = useState(false)
   const [newCategory, setNewCategory] = useState('')
+  const [newCategoryError, setNewCategoryError] = useState<string | null>(null)
+  const createCategoryMutation = useCreateHouseExpenseCategory()
   const [searchParams, setSearchParams] = useSearchParams()
   // Captured once at mount, independent of the param-clearing effect below,
   // so the banner doesn't vanish the instant the URL is cleaned up.
@@ -104,7 +112,7 @@ export default function HouseExpensesPage() {
             <li key={category}>
               <button
                 type="button"
-                onClick={() => setSelectedCategory({ name: category, isNew: false })}
+                onClick={() => setSelectedCategory(category)}
                 className="relative w-full cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition-colors active:bg-slate-50"
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
@@ -133,16 +141,27 @@ export default function HouseExpensesPage() {
                 onChange={(e) => setNewCategory(e.target.value)}
                 placeholder="Category name"
               />
+              {newCategoryError && <p className="text-xs text-rose-600">{newCategoryError}</p>}
               <PrimaryButton
-                onClick={() => {
+                disabled={createCategoryMutation.isPending}
+                onClick={async () => {
                   const trimmed = newCategory.trim()
-                  if (!trimmed) return
-                  setSelectedCategory({ name: trimmed, isNew: true })
-                  setNewCategory('')
-                  setAddingCategory(false)
+                  if (!trimmed) {
+                    setNewCategoryError('Enter a category name.')
+                    return
+                  }
+                  setNewCategoryError(null)
+                  try {
+                    const created = await createCategoryMutation.mutateAsync(trimmed)
+                    setNewCategory('')
+                    setAddingCategory(false)
+                    setSelectedCategory(created)
+                  } catch (err) {
+                    setNewCategoryError(err instanceof ApiError ? err.message : 'Could not save the category.')
+                  }
                 }}
               >
-                Add
+                {createCategoryMutation.isPending ? 'Saving…' : 'Add'}
               </PrimaryButton>
             </div>
           ) : (
@@ -159,11 +178,7 @@ export default function HouseExpensesPage() {
       </ul>
 
       {selectedCategory && (
-        <CategoryExpenseSheet
-          category={selectedCategory.name}
-          startWithFormOpen={selectedCategory.isNew}
-          onClose={() => setSelectedCategory(null)}
-        />
+        <CategoryExpenseSheet category={selectedCategory} onClose={() => setSelectedCategory(null)} />
       )}
     </div>
   )

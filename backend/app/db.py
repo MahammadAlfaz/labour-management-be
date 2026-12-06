@@ -101,4 +101,7 @@ async def ensure_indexes() -> None:
     await _create_index(db.wall_calculations, [("site_id", 1), ("created_at", -1)])
     await _create_index(db.wall_calculations, "created_at")
 
+    await _create_index(db.house_expenses, [("status", 1), ("category", 1)])
+    await _create_index(db.house_expense_categories, "name_lower", unique=True)
+
     logger.info("MongoDB indexes ensured")

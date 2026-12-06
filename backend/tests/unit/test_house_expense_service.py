@@ -322,3 +322,30 @@ async def test_create_from_import_does_not_flag_without_a_vendor(service):
 
     assert second is not None
     assert second.note == "Cement bags"  # unflagged -- no vendor means no reliable match
+
+
+async def test_create_category_saves_it_with_zero_expenses(service):
+    name = await service.create_category("Permits & fees", "admin-1")
+
+    assert name == "Permits & fees"
+    assert await service.list_categories() == ["Permits & fees"]
+
+
+async def test_create_category_is_idempotent_case_insensitively(service):
+    await service.create_category("Permits & fees", "admin-1")
+
+    again = await service.create_category("permits & FEES", "admin-2")
+
+    assert again == "Permits & fees"  # returns the original spelling, not a second row
+    assert await service.list_categories() == ["Permits & fees"]
+
+
+async def test_create_category_rejects_a_blank_name(service):
+    with pytest.raises(ConflictError):
+        await service.create_category("   ", "admin-1")
+
+
+async def test_create_category_trims_whitespace(service):
+    name = await service.create_category("  Scaffolding  ", "admin-1")
+
+    assert name == "Scaffolding"

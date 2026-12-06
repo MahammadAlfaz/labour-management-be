@@ -213,3 +213,31 @@ class HouseExpenseRepository:
             pending_count = 0
 
         return total_approved, total_pending, by_category, pending_count
+
+
+class HouseExpenseCategoryRepository:
+    """Explicitly-created custom categories, so one can exist (and show up
+    as its own tile) with zero expenses in it yet -- unlike a category that
+    only exists implicitly because some expense record happens to use that
+    string."""
+
+    def __init__(self) -> None:
+        self._collection = get_database().house_expense_categories
+
+    async def list(self) -> list[str]:
+        cursor = self._collection.find().sort("name", 1)
+        return [doc["name"] async for doc in cursor]
+
+    async def get_by_name(self, name: str) -> str | None:
+        doc = await self._collection.find_one({"name_lower": name.strip().lower()})
+        return doc["name"] if doc else None
+
+    async def create(self, name: str, admin_id: str) -> str:
+        doc = {
+            "name": name,
+            "name_lower": name.strip().lower(),
+            "created_by": admin_id,
+            "created_at": datetime.now(timezone.utc),
+        }
+        await self._collection.insert_one(doc)
+        return name

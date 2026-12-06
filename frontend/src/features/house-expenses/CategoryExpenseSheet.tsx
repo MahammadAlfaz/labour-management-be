@@ -38,14 +38,12 @@ const SOURCE_LABELS: Record<HouseExpenseSource, string> = {
 
 export default function CategoryExpenseSheet({
   category,
-  startWithFormOpen = false,
   onClose,
 }: {
   category: string
-  startWithFormOpen?: boolean
   onClose: () => void
 }) {
-  const [addingExpense, setAddingExpense] = useState(startWithFormOpen)
+  const [addingExpense, setAddingExpense] = useState(false)
   const [amount, setAmount] = useState('')
   const [expenseDate, setExpenseDate] = useState(todayIso())
   const [vendor, setVendor] = useState('')

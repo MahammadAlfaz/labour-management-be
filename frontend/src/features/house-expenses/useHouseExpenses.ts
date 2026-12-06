@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   approveHouseExpense,
   createHouseExpense,
+  createHouseExpenseCategory,
   getHouseExpenseSummary,
   HOUSE_EXPENSE_CATEGORIES,
+  listHouseExpenseCategories,
   listHouseExpenses,
   rejectHouseExpense,
   removeHouseExpensePhoto,
@@ -22,19 +24,29 @@ export function useHouseExpenses(status?: HouseExpenseStatus) {
   })
 }
 
-/** Preset categories plus any custom one that's actually been used, so a
- * category created once shows up as a real option everywhere afterward
- * instead of needing to be retyped via "Other" each time. */
+export function useHouseExpenseCategoryList() {
+  return useQuery({
+    queryKey: ['house-expenses', 'categories'],
+    queryFn: listHouseExpenseCategories,
+  })
+}
+
+/** Preset categories, plus any explicitly-created custom category, plus
+ * any category that's merely been used by an existing expense record --
+ * so a category always shows up everywhere once it's real by either
+ * definition, instead of needing to be retyped via "Other" each time. */
 export function useAllHouseExpenseCategories() {
   const { data: pending } = useHouseExpenses('pending')
   const { data: approved } = useHouseExpenses('approved')
+  const { data: customCategories } = useHouseExpenseCategoryList()
 
   return useMemo(() => {
     const set = new Set<string>(HOUSE_EXPENSE_CATEGORIES)
+    customCategories?.forEach((c) => set.add(c))
     pending?.forEach((e) => set.add(e.category))
     approved?.forEach((e) => set.add(e.category))
     return Array.from(set)
-  }, [pending, approved])
+  }, [pending, approved, customCategories])
 }
 
 export function useHouseExpenseSummary() {
@@ -47,6 +59,14 @@ export function useHouseExpenseSummary() {
 function useInvalidateHouseExpenses() {
   const queryClient = useQueryClient()
   return () => queryClient.invalidateQueries({ queryKey: ['house-expenses'] })
+}
+
+export function useCreateHouseExpenseCategory() {
+  const invalidate = useInvalidateHouseExpenses()
+  return useMutation({
+    mutationFn: (name: string) => createHouseExpenseCategory(name),
+    onSuccess: invalidate,
+  })
 }
 
 export function useCreateHouseExpense() {
