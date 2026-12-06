@@ -6,6 +6,7 @@ import {
   BrandLogo,
   CashIcon,
   ClipboardIcon,
+  HouseIcon,
   MoreIcon,
   UsersIcon,
 } from '../../components/icons'
@@ -13,6 +14,7 @@ import {
 const NAV_ITEMS = [
   { to: '/', label: 'Today', Icon: ClipboardIcon, end: true },
   { to: '/labourers', label: 'Labourers', Icon: UsersIcon },
+  { to: '/house-expenses', label: 'House', Icon: HouseIcon },
   { to: '/sites', label: 'Sites', Icon: BuildingIcon },
   { to: '/payments', label: 'Payments', Icon: CashIcon },
   { to: '/more', label: 'More', Icon: MoreIcon },
@@ -46,7 +48,7 @@ export default function AppShell() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
-        <ul className="grid grid-cols-5">
+        <ul className="grid grid-cols-6">
           {NAV_ITEMS.map(({ to, label, Icon, ...rest }) => (
             <li key={to}>
               <NavLink
