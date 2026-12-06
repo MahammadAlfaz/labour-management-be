@@ -47,3 +47,10 @@ class HouseExpenseSummary(BaseModel):
     total_pending: Decimal
     by_category: dict[str, Decimal]
     pending_count: int
+    # Labour cost/travel accrued from attendance marked on the Sites "House"
+    # site -- attendance keeps living there (it already works), so these are
+    # pulled live from that site's own financial totals rather than copied
+    # in once, and are never part of by_category/pending_count above.
+    site_labour_cost: Decimal
+    site_travel_cost: Decimal
+    grand_total: Decimal

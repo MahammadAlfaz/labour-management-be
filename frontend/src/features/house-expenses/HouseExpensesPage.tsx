@@ -70,11 +70,21 @@ export default function HouseExpensesPage() {
 
       {summary && (
         <dl className="grid grid-cols-2 gap-2">
-          <div className="rounded-xl border border-slate-200 bg-white p-3">
-            <dt className="text-xs text-slate-500">Total spent</dt>
-            <dd className="mt-1 font-semibold text-lg text-slate-900">{money(summary.total_approved)}</dd>
+          <div className="col-span-2 rounded-xl border border-slate-200 bg-white p-3">
+            <dt className="text-xs text-slate-500">Total house cost</dt>
+            <dd className="mt-1 text-2xl font-bold text-slate-900">{money(summary.grand_total)}</dd>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-3">
+            <dt className="text-xs text-slate-500">Material & other expenses</dt>
+            <dd className="mt-1 font-semibold text-slate-900">{money(summary.total_approved)}</dd>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white p-3">
+            <dt className="text-xs text-slate-500">Labour cost (attendance)</dt>
+            <dd className="mt-1 font-semibold text-slate-900">
+              {money(Number(summary.site_labour_cost) + Number(summary.site_travel_cost))}
+            </dd>
+          </div>
+          <div className="col-span-2 rounded-xl border border-slate-200 bg-white p-3">
             <dt className="text-xs text-slate-500">Awaiting approval</dt>
             <dd className="mt-1 font-semibold text-slate-900">
               {summary.pending_count} ({money(summary.total_pending)})

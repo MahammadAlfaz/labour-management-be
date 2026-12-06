@@ -1,8 +1,11 @@
+from decimal import Decimal
+
 from fastapi import UploadFile
 
 from app.core.audit import record_audit_log
 from app.core.errors import ConflictError, NotFoundError
 from app.core.image_processing import process_image
+from app.core.money import zero
 from app.core.photo_upload import handle_photo_upload
 from app.core.supabase_storage import delete_image, upload_image
 from app.modules.house_expenses.repository import HouseExpenseRepository
@@ -14,13 +17,20 @@ from app.modules.house_expenses.schemas import (
     HouseExpenseSummary,
     HouseExpenseUpdate,
 )
+from app.modules.sites.repository import SiteRepository
 
 PHOTO_FOLDER = "house_expenses"
+LINKED_SITE_NAME = "house"
 
 
 class HouseExpenseService:
-    def __init__(self, repo: HouseExpenseRepository | None = None):
+    def __init__(
+        self,
+        repo: HouseExpenseRepository | None = None,
+        site_repo: SiteRepository | None = None,
+    ):
         self._repo = repo or HouseExpenseRepository()
+        self._site_repo = site_repo or SiteRepository()
 
     async def create(self, payload: HouseExpenseCreate, admin_id: str) -> HouseExpenseOut:
         """Manual entry: the admin typed this in themselves, so it's trusted
@@ -173,4 +183,29 @@ class HouseExpenseService:
         return updated
 
     async def summary(self) -> HouseExpenseSummary:
-        return await self._repo.summary()
+        total_approved, total_pending, by_category, pending_count = await self._repo.summary()
+        site_labour_cost, site_travel_cost = await self._linked_site_labour_and_travel()
+
+        return HouseExpenseSummary(
+            total_approved=total_approved,
+            total_pending=total_pending,
+            by_category=by_category,
+            pending_count=pending_count,
+            site_labour_cost=site_labour_cost,
+            site_travel_cost=site_travel_cost,
+            grand_total=total_approved + site_labour_cost + site_travel_cost,
+        )
+
+    async def _linked_site_labour_and_travel(self) -> tuple[Decimal, Decimal]:
+        """Attendance for the house keeps being marked on the Sites "House"
+        site -- that's accurate and already works, so rather than copying it
+        in once, pull its labour/travel cost live every time. Site expenses
+        (materials etc.) for that same site are a separate, already-migrated
+        concern and are never part of this -- only labour and travel."""
+        sites = await self._site_repo.list(status=None)
+        house_site = next((s for s in sites if s.name.strip().lower() == LINKED_SITE_NAME), None)
+        if house_site is None:
+            return zero(), zero()
+
+        labour, travel, _receipts, _site_expenses = await self._site_repo.financial_totals(house_site.id)
+        return labour, travel

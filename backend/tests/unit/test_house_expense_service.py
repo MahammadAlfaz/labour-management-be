@@ -4,16 +4,41 @@ from decimal import Decimal
 import pytest
 
 from app.core.errors import ConflictError, NotFoundError
+from app.modules.attendance.repository import WorkRecordRepository
+from app.modules.attendance.schemas import AttendanceStatus, WorkRecordAssign, WorkRecordUpdate
+from app.modules.attendance.service import AttendanceService
+from app.modules.expenses.repository import ExpenseRepository
+from app.modules.expenses.schemas import ExpenseCreate
+from app.modules.expenses.service import ExpenseService
 from app.modules.house_expenses.repository import HouseExpenseRepository
 from app.modules.house_expenses.schemas import HouseExpenseCreate, HouseExpenseUpdate
 from app.modules.house_expenses.service import HouseExpenseService
+from app.modules.labourers.repository import LabourerRepository
+from app.modules.labourers.schemas import LabourerCreate
+from app.modules.labourers.service import LabourerService
+from app.modules.sites.repository import SiteRepository
+from app.modules.sites.schemas import SiteCreate
+from app.modules.sites.service import SiteService
+from app.modules.wages.repository import WageRepository
+from app.modules.wages.schemas import WageCreate
+from app.modules.wages.service import WageService
 
 UNKNOWN_ID = "507f1f77bcf86cd799439011"
 
 
 @pytest.fixture
 def service(mongo_db):
-    return HouseExpenseService(HouseExpenseRepository())
+    return HouseExpenseService(HouseExpenseRepository(), SiteRepository())
+
+
+@pytest.fixture
+def attendance_service(mongo_db):
+    return AttendanceService(
+        WorkRecordRepository(),
+        LabourerRepository(),
+        SiteRepository(),
+        WageService(WageRepository(), LabourerRepository()),
+    )
 
 
 def _payload(**overrides) -> HouseExpenseCreate:
@@ -163,3 +188,65 @@ async def test_update_an_approved_expense_raises_conflict(service):
 async def test_update_unknown_expense_raises_not_found(service):
     with pytest.raises(NotFoundError):
         await service.update(UNKNOWN_ID, HouseExpenseUpdate(amount=Decimal("1")), "admin-1")
+
+
+async def test_summary_has_zero_site_cost_when_no_house_site_exists(service):
+    await service.create(_payload(amount=Decimal("1000")), "admin-1")
+
+    summary = await service.summary()
+
+    assert summary.site_labour_cost == 0
+    assert summary.site_travel_cost == 0
+    assert summary.grand_total == summary.total_approved == 1000
+
+
+async def test_summary_pulls_in_labour_and_travel_cost_from_the_house_site(
+    service, attendance_service
+):
+    site = await SiteService(SiteRepository()).create(SiteCreate(name="House", location="Home"), "admin-1")
+    labourer = await LabourerService(LabourerRepository()).create(LabourerCreate(name="Mason"), "admin-1")
+    await WageService(WageRepository(), LabourerRepository()).add_wage(
+        labourer.id, WageCreate(daily_wage="800", effective_from=date(2026, 1, 1)), "admin-1"
+    )
+    assigned = await attendance_service.assign(
+        WorkRecordAssign(labourer_id=labourer.id, site_id=site.id, work_date=date(2026, 2, 1)), "admin-1"
+    )
+    record = await attendance_service.update(
+        assigned.id, WorkRecordUpdate(status=AttendanceStatus.FULL_DAY), "admin-1"
+    )
+    await ExpenseService(ExpenseRepository(), WorkRecordRepository()).add(
+        record.id, ExpenseCreate(category="PETROL", amount="50"), "admin-1"
+    )
+
+    await service.create(_payload(category="Structural material", amount=Decimal("2000")), "admin-1")
+
+    summary = await service.summary()
+
+    assert summary.site_labour_cost == 800
+    assert summary.site_travel_cost == 50
+    assert summary.total_approved == 2000
+    assert summary.grand_total == 2850  # 2000 (ledger) + 800 (labour) + 50 (travel)
+
+
+async def test_summary_site_match_is_case_insensitive_and_exact(service, attendance_service):
+    # "Warehouse" contains "house" as a substring but must not match; "HOUSE"
+    # (different case) must still match exactly.
+    warehouse = await SiteService(SiteRepository()).create(SiteCreate(name="Warehouse", location="Y"), "admin-1")
+    house = await SiteService(SiteRepository()).create(SiteCreate(name="HOUSE", location="Home"), "admin-1")
+    labourer_service = LabourerService(LabourerRepository())
+    wage_service = WageService(WageRepository(), LabourerRepository())
+
+    for site_id in (warehouse.id, house.id):
+        labourer = await labourer_service.create(LabourerCreate(name=f"Mason {site_id}"), "admin-1")
+        await wage_service.add_wage(
+            labourer.id, WageCreate(daily_wage="500", effective_from=date(2026, 1, 1)), "admin-1"
+        )
+        assigned = await attendance_service.assign(
+            WorkRecordAssign(labourer_id=labourer.id, site_id=site_id, work_date=date(2026, 2, 1)), "admin-1"
+        )
+        await attendance_service.update(assigned.id, WorkRecordUpdate(status=AttendanceStatus.FULL_DAY), "admin-1")
+
+    summary = await service.summary()
+
+    assert summary.site_labour_cost == 500
+    assert summary.site_travel_cost == 0

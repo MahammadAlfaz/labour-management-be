@@ -13,7 +13,6 @@ from app.modules.house_expenses.schemas import (
     HouseExpenseOut,
     HouseExpenseSource,
     HouseExpenseStatus,
-    HouseExpenseSummary,
 )
 
 
@@ -143,7 +142,11 @@ class HouseExpenseRepository:
         )
         return await self.get_by_id(expense_id)
 
-    async def summary(self) -> HouseExpenseSummary:
+    async def summary(self) -> tuple[Decimal, Decimal, dict[str, Decimal], int]:
+        """Ledger-only totals for this collection: (total_approved,
+        total_pending, by_category, pending_count). Anything beyond this
+        collection (e.g. a linked site's labour cost) is a service-layer
+        concern, assembled into the public HouseExpenseSummary there."""
         by_category: dict[str, Decimal] = {}
         cursor = self._collection.aggregate(
             [
@@ -177,9 +180,4 @@ class HouseExpenseRepository:
             total_pending = zero()
             pending_count = 0
 
-        return HouseExpenseSummary(
-            total_approved=total_approved,
-            total_pending=total_pending,
-            by_category=by_category,
-            pending_count=pending_count,
-        )
+        return total_approved, total_pending, by_category, pending_count

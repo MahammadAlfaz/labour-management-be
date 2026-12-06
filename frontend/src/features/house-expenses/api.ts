@@ -31,6 +31,9 @@ export interface HouseExpenseSummary {
   total_pending: string
   by_category: Record<string, string>
   pending_count: number
+  site_labour_cost: string
+  site_travel_cost: string
+  grand_total: string
 }
 
 export interface HouseExpenseCreateInput {
